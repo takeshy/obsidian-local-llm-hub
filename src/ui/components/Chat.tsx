@@ -71,7 +71,7 @@ import {
 import { withRequestedSkillPath, useSkillPathPersistence } from "./chat/contextSkills";
 import { buildNoDiscoverySystemPrompt } from "./chat/noDiscoveryPrompt";
 import { retryToolRound } from "./chat/toolContinuation";
-import { resolveChatFileMentions, messagesForModel } from "obsidian-llm-hub-common/chat";
+import { resolveChatFileMentions, messagesForModel, forkChatAt } from "obsidian-llm-hub-common/chat";
 import { createOllamaRequestWriter } from "../../core/ollamaRequestCapture";
 import MessageList from "./MessageList";
 import InputArea, { type InputAreaHandle } from "./InputArea";
@@ -606,6 +606,26 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     // A new chat keeps the previous chat's skill selection as is.
     setActiveSkillPaths(restoredSkillPaths(plugin.settings.activeSkillPaths, DEFAULT_BUILTIN_SKILL_IDS.map(builtinFolderPath)));
   }, [leaveCurrentChat]);
+
+  // Fork: a new chat with the history before a user message, and that message
+  // back in the input to edit and send again. The original chat is untouched.
+  const forkFromMessage = useCallback((messageIndex: number) => {
+    if (isLoading) return;
+    const fork = forkChatAt(messages, messageIndex);
+    if (!fork) return;
+    userInteractedRef.current = true;
+    leaveCurrentChat();
+    const newChatId = generateChatId();
+    setCurrentChatId(newChatId);
+    setMessages(fork.history);
+    setStreamingContent("");
+    setStreamingThinking("");
+    setShowHistory(false);
+    if (fork.history.length > 0) void saveCurrentChat(fork.history, { chatId: newChatId });
+    inputAreaRef.current?.setInputValue(fork.draft.text);
+    if (fork.draft.attachments.length > 0) inputAreaRef.current?.addAttachments(fork.draft.attachments);
+    inputAreaRef.current?.focus();
+  }, [isLoading, messages, leaveCurrentChat, setCurrentChatId, saveCurrentChat]);
 
   // Delete a chat
   const deleteChat = useCallback(async (history: ChatHistory) => {
@@ -1201,6 +1221,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         fileSkill={editorFileSkill}
         onCreateDashboard={handleCreateDashboard}
         onAskHelp={handleAskHelp}
+        onForkFromMessage={forkFromMessage}
       />
 
       {/* Input */}

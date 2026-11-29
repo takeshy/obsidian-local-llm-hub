@@ -17,6 +17,8 @@ interface MessageListProps {
   onCreateDashboard?: () => void;
   onAskHelp?: () => void;
   fileSkill?: WelcomeProps["fileSkill"];
+  /** Starts a new chat from the user message at this index. */
+  onForkFromMessage?: (messageIndex: number) => void;
 }
 
 const MessageList = forwardRef<HTMLDivElement, MessageListProps>((props, ref) => (
@@ -36,9 +38,9 @@ const MessageList = forwardRef<HTMLDivElement, MessageListProps>((props, ref) =>
       fileSkill={props.fileSkill}
       tips={[{ text: t("chat.welcomeThinking") }, { text: t("chat.welcomeNewChat") }]}
     />}
-    renderMessage={(message) => <MessageBubble
+    renderMessage={(message, index) => <MessageBubble
       message={message} app={props.app} skillsFolder={props.skillsFolder}
-
+      onFork={props.onForkFromMessage && message.role === "user" ? () => props.onForkFromMessage!(index) : undefined}
     />}
     renderStreamingMessage={message => <MessageBubble message={message} isStreaming app={props.app} skillsFolder={props.skillsFolder} />}
   />

@@ -2804,13 +2804,44 @@ button.llm-hub-speech-btn {
   margin-left: 0;
 }
 
+/* Fork sits before copy on user messages and, like it, shows on hover. */
+button.llm-hub-fork-btn {
+  --icon-color: currentColor;
+  --icon-color-hover: currentColor;
+  --icon-opacity: 1;
+  --icon-opacity-hover: 1;
+  box-shadow: none;
+  height: auto;
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 3px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.llm-hub-message:hover .llm-hub-fork-btn {
+  opacity: 1;
+}
+
+.llm-hub-fork-btn + .llm-hub-copy-btn {
+  margin-left: 0;
+}
+
 .llm-hub-message-user .llm-hub-copy-btn,
-.llm-hub-message-user .llm-hub-speech-btn {
+.llm-hub-message-user .llm-hub-speech-btn,
+.llm-hub-message-user .llm-hub-fork-btn {
   color: var(--text-on-accent);
 }
 
 .llm-hub-message-user .llm-hub-copy-btn:hover,
-.llm-hub-message-user .llm-hub-speech-btn:hover {
+.llm-hub-message-user .llm-hub-speech-btn:hover,
+.llm-hub-message-user .llm-hub-fork-btn:hover {
   color: var(--text-on-accent);
   background: rgba(255, 255, 255, 0.2);
 }
