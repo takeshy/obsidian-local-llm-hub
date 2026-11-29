@@ -16,6 +16,8 @@ Chat can include context from the vault through RAG and from enabled OKF bundles
 
 Users should start a new chat when switching topics if they do not want prior conversation history included.
 
+Each chat request ends its system prompt with the current local date and time, for example `2026-11-29 (Sunday) 09:40 (UTC+09:00)`, so the model can answer questions about today and resolve relative dates. It is recalculated for every request, so a chat that continues past midnight uses the new date. Before it come the base system prompt from settings and then the `systemPrompt` files of active skills.
+
 The expand/shrink control toggles a desktop sidebar between normal and expanded widths. Save as note exports a non-empty conversation as compact Markdown named `YYYYMMDD-HHmmss_Chat title.md`, without history frontmatter or restoration metadata. Saving the same chat again during the session overwrites the export. Chat settings control its vault-relative destination; blank uses the vault root.
 
 Automatic history is separate. Its maximum saved chat setting removes oldest histories above the limit; zero is unlimited. Existing installations default to unlimited, while new installations default to 100.

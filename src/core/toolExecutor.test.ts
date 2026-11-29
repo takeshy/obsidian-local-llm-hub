@@ -587,3 +587,27 @@ describe("executeToolCall vault files", () => {
     expect(result.result).toContain("no extractable text");
   });
 });
+
+describe("create_note in a dot-folder", () => {
+  it("writes into a folder that exists on disk but not in the Vault index", async () => {
+    const onDisk = new Set([".skills", ".skills/my-profile", ".skills/my-profile/SKILL.md"]);
+    const createFolder = vi.fn();
+    const app = {
+      vault: {
+        getAbstractFileByPath: () => null,
+        createFolder,
+        create: async (path: string) => { onDisk.add(path); return null; },
+        adapter: { exists: async (path: string) => onDisk.has(path) },
+      },
+      workspace: { getActiveFile: () => null },
+    } as unknown as App;
+
+    const created = await executeToolCall(call("create_note", { path: ".skills/my-profile/SYSTEM.md", content: "- Yokohama" }), { app });
+    expect(created).toMatchObject({ success: true });
+    expect(createFolder).not.toHaveBeenCalled();
+    expect(onDisk.has(".skills/my-profile/SYSTEM.md")).toBe(true);
+
+    const duplicate = await executeToolCall(call("create_note", { path: ".skills/my-profile/SKILL.md", content: "x" }), { app });
+    expect(duplicate).toMatchObject({ success: false, result: "File already exists: .skills/my-profile/SKILL.md" });
+  });
+});

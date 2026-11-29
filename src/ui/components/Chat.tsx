@@ -54,7 +54,7 @@ import {
   RAG_SEARCH_TOOL_NAME,
   trimRagSearchHistory,
 } from "src/core/ragSearchTool";
-import { discoverSkills, loadSkill, buildSkillSystemPrompt, collectSkillWorkflows, type SkillMetadata, type LoadedSkill, type SkillWorkflowRef } from "src/core/skillsLoader";
+import { discoverSkills, loadSkill, buildSkillSystemPrompt, buildChatSystemPromptSuffix, watchSkillFiles, collectSkillWorkflows, type SkillMetadata, type LoadedSkill, type SkillWorkflowRef } from "src/core/skillsLoader";
 import { resolveAgentPluginMcpServers } from "src/core/agentPlugins";
 import { DEFAULT_BUILTIN_SKILL_IDS, builtinFolderPath, restoredSkillPaths, prunedSkillPaths, getBuiltinSkillMetadata, isBuiltinSkillPath, fileSkillFor, type FileSkill } from "src/core/builtinSkills";
 import { buildBuiltinOkfSystemPrompt, buildOkfSystemPrompt, discoverOkfBundles, getBuiltinOkfBundle, isBuiltinOkfBundleId, type OkfBundle } from "src/core/okfLoader";
@@ -320,8 +320,11 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   useEffect(() => {
     refreshSkills();
     plugin.settingsEmitter.on("skills-changed", refreshSkills);
+    // A skill created from chat (skill-creator) shows up without a reload.
+    const stopWatchingSkillFiles = watchSkillFiles(plugin.app, refreshSkills);
     return () => {
       plugin.settingsEmitter.off("skills-changed", refreshSkills);
+      stopWatchingSkillFiles();
     };
   }, [plugin, refreshSkills]);
 
@@ -870,6 +873,10 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
             tools.push(RAG_SEARCH_TOOL);
             systemPrompt += `\n\nThe selected RAG index is available through the ${RAG_SEARCH_TOOL_NAME} tool. Use it with a self-contained, focused semantic query when the user's request may depend on indexed vault knowledge. Do not claim that the index lacks relevant information before searching it. At most ${MAX_RAG_SEARCHES_PER_TURN} RAG searches are allowed per turn; each search returns at most ${MAX_DYNAMIC_RAG_RESULTS} chunks.`;
           }
+
+          // Last: the active skills' systemPrompt files, then the current
+          // date and time (computed per request so it survives midnight).
+          systemPrompt += await buildChatSystemPromptSuffix(plugin.app, loadedSkillsList);
 
           // Conversation messages for the API (includes tool call/result messages)
           const conversationMessages: Message[] = messagesForModel(limitConversationHistory([...trimRagSearchHistory(messages), userMessage], maxPreviousMessages));

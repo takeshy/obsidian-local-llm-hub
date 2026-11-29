@@ -3,10 +3,11 @@ import { TFile, TFolder, type App } from "obsidian";
 import type { Attachment, PdfInputMode, ToolCall } from "../types";
 import type { McpManager } from "./mcpManager";
 import { getEditHistoryManager } from "./editHistory";
-import { executeSandboxedJS } from "./sandboxExecutor";
+import { EMPTY_JAVASCRIPT_RESULT, executeSandboxedJS } from "./sandboxExecutor";
 import { ensureMarkdownExtensionIfMissing, getVaultReadableFiles, isVaultReadableFile, isVaultTextFile } from "./vaultFileTypes";
 import { readTimelineEntriesForDay, sanitizeTimelineName } from "./timelineReader";
 import { formatError } from "obsidian-llm-hub-common/core";
+import { workflowHost } from "obsidian-llm-hub-common/workflow";
 import {
   extractPdfTextWithOffsets,
   formatExtractedPdfText,
@@ -215,8 +216,13 @@ export async function executeToolCall(
         const path = ensureMarkdownExtensionIfMissing(args.path as string);
         assertVaultToolPathAllowed(path, allowedFolders);
         const content = args.content as string;
-        const existing = app.vault.getAbstractFileByPath(path);
-        if (existing) {
+        // Obsidian keeps dot-folders (e.g. a ".skills" skills folder) out of
+        // its Vault index, so ask the adapter as well before deciding a file
+        // or folder does not exist.
+        const existsOnDisk = async (target: string) => {
+          try { return await app.vault.adapter?.exists(target) ?? false; } catch { return false; }
+        };
+        if (app.vault.getAbstractFileByPath(path) || await existsOnDisk(path)) {
           return { success: false, result: `File already exists: ${path}` };
         }
         let decision: ProposeEditDecision | undefined;
@@ -227,10 +233,13 @@ export async function executeToolCall(
         }
         // Ensure parent folder exists
         const parentPath = path.substring(0, path.lastIndexOf("/"));
-        if (parentPath && !app.vault.getAbstractFileByPath(parentPath)) {
+        if (parentPath && !app.vault.getAbstractFileByPath(parentPath) && !await existsOnDisk(parentPath)) {
           await app.vault.createFolder(parentPath);
         }
         const created = await app.vault.create(path, content);
+        // Vault events do not fire inside dot-folders, so tell the chat to
+        // rediscover skills when one was created (e.g. by skill-creator).
+        if (path === "SKILL.md" || path.endsWith("/SKILL.md")) workflowHost().notifySkillsChanged();
         await openFileIfRequested(app, created, decision);
         return { success: true, result: `Created: ${path}` };
       }
@@ -492,7 +501,7 @@ export async function executeToolCall(
           const code = args.code as string;
           const input = args.input as string | undefined;
           const result = await executeSandboxedJS(code, input);
-          return { success: true, result };
+          return { success: true, result: result === "" ? EMPTY_JAVASCRIPT_RESULT : result };
         } catch (err) {
           return { success: false, result: err instanceof Error ? err.message : "JavaScript execution failed" };
         }

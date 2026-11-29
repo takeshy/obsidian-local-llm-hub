@@ -227,7 +227,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     if (isLoading) return;
 
     // Check for /skillName [message] pattern on submit
-    const skillSlashMatch = input.match(/^\/(\S+)(\s+.*)?$/);
+    const skillSlashMatch = input.match(/^\/(\S+)(\s+[\s\S]*)?$/);
     if (skillSlashMatch) {
       const cmdName = skillSlashMatch[1].toLowerCase();
       const allCommands = slashCommands || [];
@@ -237,11 +237,11 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
       if (skillCmd?.skillPath) {
         const message = skillSlashMatch[2]?.trim() || "";
         if (input.trim()) onInputHistoryAdd(input);
+        void onSend(message, pendingAttachments.length > 0 ? pendingAttachments : undefined, skillCmd.skillPath);
         setInput("");
         setPendingAttachments([]);
         historyIndexRef.current = null;
         historyDraftRef.current = "";
-        void onSend(message, undefined, skillCmd.skillPath);
         return;
       }
     }
@@ -352,12 +352,19 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
       onCompact?.();
       return;
     }
-    // Skill slash commands: send immediately with skill path
+    // Skill slash commands: put "/<skill> " in the input so the request can be
+    // written after it; submitting then sends it with the skill (handleSubmit).
     if (cmd.isSkillCommand && cmd.skillPath) {
-      setInput("");
+      const text = `/${cmd.name} `;
+      setInput(text);
       setPendingSkillPath(undefined);
       setShowSlashAutocomplete(false);
-      void onSend("", undefined, cmd.skillPath);
+      window.setTimeout(() => {
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        textarea.focus();
+        textarea.setSelectionRange(text.length, text.length);
+      }, 0);
       return;
     }
     setInput(cmd.promptTemplate);
