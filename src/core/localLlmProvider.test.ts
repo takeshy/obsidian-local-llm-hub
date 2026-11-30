@@ -4,7 +4,8 @@ const requestUrl = vi.hoisted(() => vi.fn());
 const streamLines = vi.hoisted(() => vi.fn());
 const sharedChat = vi.hoisted(() => vi.fn());
 
-vi.mock("obsidian", () => ({ requestUrl }));
+const loadPdfJs = vi.hoisted(() => vi.fn());
+vi.mock("obsidian", () => ({ requestUrl, loadPdfJs }));
 vi.mock("obsidian-llm-hub-common/core", async importOriginal => ({
   ...await importOriginal<typeof import("obsidian-llm-hub-common/core")>(),
   streamLocalLlmLines: streamLines,
@@ -87,6 +88,34 @@ describe("Ollama continuation diagnostics", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("keeps a direct PDF's text and the image in the original turn on follow-up", async () => {
+    const pdf = { name: "report.pdf", type: "pdf" as const, mimeType: "application/pdf", data: btoa("%PDF") };
+    const image = { name: "chart.png", type: "image" as const, mimeType: "image/png", data: btoa("image bytes") };
+    const first: Message = { role: "user", timestamp: 0, content: "Read both", attachments: [pdf, image] };
+    const doc = { numPages: 1, getPage: async () => ({
+      getTextContent: async () => ({ items: [{ str: "Amount: 42" }] }),
+    }), destroy: vi.fn() };
+    const getDocument = vi.fn(() => ({ promise: Promise.resolve(doc) }));
+    loadPdfJs.mockResolvedValue({ getDocument });
+    respond({ message: { content: "OK" }, done: true });
+    const followUp: Message[] = [first, { role: "assistant", timestamp: 1, content: "OK" },
+      { role: "user", timestamp: 2, content: "What amount?" }];
+    const attachmentConfig = { ...chatConfig, baseUrl: "http://attachment-test.localhost" };
+    for (const history of [[first], followUp]) {
+      const chunks = [];
+      for await (const chunk of localLlmChatStream(attachmentConfig, history, "")) chunks.push(chunk);
+      expect(chunks.at(-1)?.type).toBe("done");
+      const { body } = streamLines.mock.lastCall![0];
+      const sent = JSON.parse(body).messages;
+      expect(sent[0]).toEqual({ role: "user", content: "Read both\n\n[PDF: report.pdf]\nAmount: 42", images: [image.data] });
+      if (history.length > 1) expect(sent.slice(1)).toEqual([{ role: "assistant", content: "OK" }, { role: "user", content: "What amount?" }]);
+      expect(body).not.toContain(pdf.data);
+    }
+    expect(getDocument).toHaveBeenCalledExactlyOnceWith({ data: new TextEncoder().encode("%PDF").buffer });
+    expect(doc.destroy).toHaveBeenCalledOnce();
+    expect(first.attachments).toEqual([pdf, image]);
+  });
 
   it("sends the complete tool exchange and logs only diagnostic metadata", async () => {
     respond({ message: { content: "Nutrients is published by MDPI AG." }, done: true, done_reason: "stop", eval_count: 12 });

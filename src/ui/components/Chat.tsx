@@ -764,7 +764,9 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         }
 
         // Build LLM content including decoded text attachments
-        const llmContent = `${resolvedContent}${buildAttachmentContext(attachments)}`.trim();
+        const contextAttachments = llmConfig.framework === "ollama"
+          ? attachments?.filter(file => file.type === "text") : attachments;
+        const llmContent = `${resolvedContent}${buildAttachmentContext(contextAttachments)}`.trim();
 
         const userMessage: Message = {
           role: "user",

@@ -17,7 +17,7 @@ import {
   runLocalLlmChat,
   fetchChatModels as fetchChatModelsShared,
   fetchEmbeddingModels as fetchEmbeddingModelsShared,
-  buildLocalLlmRequest,
+  prepareLocalLlmRequest,
   buildOllamaMessages,
   streamLocalLlmLines,
   getStreamIdleTimeoutMs,
@@ -123,7 +123,8 @@ export async function* localLlmChatStream(
   // Keep the shared request builder, parser and transport. The host retains the
   // native terminal reason, which the shared parser currently discards.
   try {
-    const request = buildLocalLlmRequest({ config, messages, systemPrompt, tools });
+    const request = await prepareLocalLlmRequest({ config, messages, systemPrompt, tools });
+    if (signal?.aborted) return;
     if (config.captureOllamaRequests && writeRequest) {
       try {
         await writeRequest({ requestId, body: request.body });
