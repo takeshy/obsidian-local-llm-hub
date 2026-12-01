@@ -168,23 +168,25 @@ Models with function calling support (Qwen, Llama 3.1+, Mistral) can directly in
 
 For large text files, `read_note` supports inclusive, 1-based `startLine` / `endLine` ranges, for example `{"path":"Notes/Large.md","startLine":100,"endLine":150}`. The result includes the selected range and total line count so the model can request more lines as needed, without sending the entire file to the model. Omitting `startLine` starts at line 1; omitting `endLine` reads to the end. With both omitted, the full text is returned. For PDFs, use `startPage` / `endPage` instead; line and page ranges cannot be combined.
 
-Three modes — **All**, **No Discovery**, **Off** — selectable from the input area.
+Open the Vault menu next to the chat input to choose **All**, **No discovery**, **Read only**, or **Off**.
 
 In **Settings -> Workspace -> LLM vault tool folders**, you can restrict LLM vault tools and LLM-triggered skill workflows to selected vault-relative folders. Leave it empty to allow the whole vault. This setting is separate from the RAG index folders setting and does not restrict RAG, manual attachments, `@note` mentions, MCP tools, or scripts.
 
-The chat input's Vault tool menu controls only the model's built-in Vault tools. **Vault: no discovery** disables `search_notes` and `list_notes`, avoiding slow, token-heavy Vault exploration while keeping direct access to explicitly referenced/current notes. It does not disable RAG; use the separate RAG toggle to control retrieval from the RAG index.
+The selected Vault mode controls the model's built-in Vault tools. **Vault: no discovery** disables `search_notes` and `list_notes`, avoiding slow, token-heavy Vault exploration while keeping direct access to explicitly referenced/current notes. It does not disable RAG; use the separate RAG toggle to control retrieval from the RAG index.
 
-![Tool Settings](docs/images/chat_tool_setting.png)
+<img src="docs/images/vault.png" width="504" alt="Vault menu with the four access modes, read-aloud checkbox and previous message count">
 
 **Vault: read only** allows search and reading while blocking built-in tools that create, edit, delete, or rename files and folders. Select it in the chat Vault tool menu or a slash command. External MCP and skill tools retain their own permissions.
 
 ### MCP Servers
 
+Click **+** in the chat row with the sparkles icon to choose skills and MCP servers. Filter by **All**, **Skills** or **MCP**. Checked items stay enabled when you switch filters.
+
+<img src="docs/images/mcp_skills.png" width="490" alt="Skill and MCP selector with All, Skills and MCP filters and the obsidian-markdown skill checked">
+
 Connect local [MCP](https://modelcontextprotocol.io/) servers to extend the AI with external tools. MCP tools are merged with vault tools and routed via function calling — all running as **local child processes**.
 
 Agent Plugins can contribute stdio MCP servers alongside namespaced skills. A tested plugin-managed server stays disabled normally and is started only for a chat turn where a skill from the same enabled package is active.
-
-![Chat with MCP](docs/images/chat_with_mcp.png)
 
 ### RAG (Local Embeddings)
 

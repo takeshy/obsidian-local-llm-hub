@@ -9,7 +9,7 @@ import {
 import type { VoiceChatSettings, VoiceConversationSession } from "obsidian-llm-hub-common/chat";
 import { clampReadAloudRate, MAX_READ_ALOUD_RATE, MIN_READ_ALOUD_RATE } from "obsidian-llm-hub-common/chat";
 import { InputArea as SharedInputArea } from "obsidian-llm-hub-common";
-import { Composer, Autocomplete, Attachments, VaultToolControl, EnabledMcpServers, ChipRow, ReadAloudChip, VoiceConversationChip, InputButtons, SearchSelector, ModelRow } from "obsidian-llm-hub-common";
+import { Composer, Autocomplete, Attachments, VaultToolControl, ChipRow, ReadAloudChip, VoiceConversationChip, InputButtons, SearchSelector, ModelRow } from "obsidian-llm-hub-common";
 import { useState, useRef, useEffect, type ClipboardEvent, KeyboardEvent, ChangeEvent, forwardRef, useImperativeHandle } from "react";
 import { Notice, Platform, type App } from "obsidian";
 import type { Attachment, VaultToolMode } from "src/types";
@@ -534,7 +534,6 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     return acceptedAttachmentTypes(ATTACHMENT_KINDS);
   };
 
-  const enabledMcpServers = mcpServerInfos.filter((server) => enabledMcpServerIds.has(server.id));
 
   return (
     <SharedInputArea classPrefix="llm-hub"
@@ -555,18 +554,6 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
           onEnd={voiceConversation.end}
         />}
 
-        {/* MCP servers enabled for this chat */}
-        <EnabledMcpServers
-          classPrefix="llm-hub"
-          disabled={isLoading}
-          onDisable={(id) => onMcpServerToggle(id, false)}
-          servers={enabledMcpServers.map((server) => ({
-            id: server.id,
-            name: server.name,
-            title: t("input.mcpServerEnabled", { name: server.name }),
-            removeTitle: t("input.mcpServerDisable", { name: server.name }),
-          }))}
-        />
       </ChipRow>
 
       {/* Pending attachments display */}
@@ -633,19 +620,6 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
             modes={VAULT_TOOL_MODES}
             mode={vaultToolMode}
             onModeChange={onVaultToolModeChange}
-            mcp={{
-              label: t("input.mcpServersLabel"),
-              onToggle: onMcpServerToggle,
-              servers: mcpServerInfos.map((server) => ({
-                id: server.id,
-                name: server.name,
-                enabled: enabledMcpServerIds.has(server.id),
-                hint: server.toolCount > 0
-                  ? t("input.mcpToolHint", { count: String(server.toolCount), tools: server.toolNames.slice(0, 3).join(", ") + (server.toolCount > 3 ? ", ..." : "") })
-                  : "",
-                toolsTitle: server.toolNames.join(", "),
-              })),
-            }}
             historyLimit={{
               label: t("input.historyLimit"),
               value: maxPreviousMessages,
@@ -729,10 +703,12 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
         </ModelRow>
       )}
 
-      {/* Skills selector */}
-      {availableSkills && availableSkills.length > 0 && onToggleSkill && (
+      {((onToggleSkill && !!availableSkills?.length) || mcpServerInfos.length > 0) && (
         <SkillSelector
-          skills={availableSkills}
+          servers={mcpServerInfos}
+          enabledServerIds={enabledMcpServerIds}
+          onToggleServer={onMcpServerToggle}
+          skills={onToggleSkill ? availableSkills ?? [] : []}
           activeSkillPaths={activeSkillPaths || []}
           onToggleSkill={onToggleSkill}
           disabled={isLoading}

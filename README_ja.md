@@ -167,21 +167,23 @@ Function Calling 対応モデル（Qwen、Llama 3.1+、Mistral）で Vault を�
 
 大きなテキストファイルは、`read_note` の `startLine` / `endLine` で行範囲を指定して部分的に読めます。行番号は 1 始まりで両端を含みます。例：`{"path":"Notes/Large.md","startLine":100,"endLine":150}`。結果には取得した行範囲と総行数を含むため、全文をモデルへ送らず、必要に応じて続きを取得できます。`startLine` の省略時は先頭、`endLine` の省略時は末尾まで読み、両方省略すると従来どおり全文を返します。PDF は `startPage` / `endPage` を使い、行範囲とページ範囲は混在できません。
 
-**All** / **No Discovery** / **Off** の 3 モードを入力エリアから切り替え。
+チャット入力欄の Vault メニューから、**すべて**、**探索なし**、**読み取り専用**、**オフ**の4つのモードを選べます。
 
 **設定 -> ワークスペース -> LLMのVaultツール許可フォルダ** で、LLMのVaultツールとLLMから起動されたSkill WorkflowがアクセスできるVault内フォルダを制限できます。空欄の場合はVault全体を許可します。この設定はRAGインデックス対象フォルダとは別で、RAG、手動添付、`@note`メンション、MCPツール、スクリプトは制限しません。
 
-チャット入力欄のVaultツールメニューは、モデルが使う組み込みVaultツールだけを制御します。**Vault: no discovery** は `search_notes` と `list_notes` を無効にし、時間とトークンを消費するVault探索を避けながら、明示的に参照したノートや現在のノートへの直接アクセスは維持します。RAGは無効になりません。RAGインデックスからの検索は、別のRAGトグルで切り替えます。
+選択したモードは、モデルが使う組み込みVaultツールに適用されます。**Vault: no discovery** は `search_notes` と `list_notes` を無効にし、時間とトークンを消費するVault探索を避けながら、明示的に参照したノートや現在のノートへの直接アクセスは維持します。RAGは無効になりません。RAGインデックスからの検索は、別のRAGトグルで切り替えます。
 
-![ツール設定](docs/images/chat_tool_setting.png)
+<img src="docs/images/vault.png" width="504" alt="Vault の4つのモード、回答の読み上げ、再送する過去メッセージ数を表示したメニュー">
 
 **Vault: 読み取り専用** は検索・読み取りだけを許可し、組み込みツールによるファイルやフォルダの作成・編集・削除・名前変更を禁止します。チャットのVaultツールメニューやスラッシュコマンドで選択できます。外部MCPやスキルの権限は別途設定します。
 
 ### MCP サーバー
 
-ローカル [MCP](https://modelcontextprotocol.io/) サーバーに接続して AI の機能を外部ツールで拡張。MCP ツールは Vault ツールとマージされ、Function Calling 経由でルーティングされます — すべて**ローカル子プロセス**として実行。
+チャットのきらめきアイコンの行の **＋** から、スキルとMCPサーバーを選べます。**すべて／スキル／MCP** で表示を絞り込んでも、チェックした項目は有効なままです。
 
-![MCP 付きチャット](docs/images/chat_with_mcp.png)
+<img src="docs/images/mcp_skills.png" width="490" alt="すべて・スキル・MCP の絞り込みがあり、obsidian-markdown にチェックが入った選択画面">
+
+ローカル [MCP](https://modelcontextprotocol.io/) サーバーに接続して AI の機能を外部ツールで拡張。MCP ツールは Vault ツールとマージされ、Function Calling 経由でルーティングされます — すべて**ローカル子プロセス**として実行。
 
 ### RAG（ローカル埋め込み）
 

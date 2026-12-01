@@ -63,7 +63,7 @@ export default tseslint.config(
       'obsidianmd/ui/sentence-case-locale-module': ['error', {
         brands: BRANDS,
         acronyms: ACRONYMS,
-        ignoreWords: ['RAG', 'OKF'],
+        ignoreWords: ['RAG', 'OKF', 'MCP'],
         ignoreRegex: ['^\\(', '^\\.\\.\\.', '^https?://', '^#', '^E\\.g\\. \\d'],
         allowAutoFix: true,
       }],

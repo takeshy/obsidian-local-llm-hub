@@ -2,6 +2,9 @@ import type { SharedTranslationKey } from "obsidian-llm-hub-common/i18n";
 
 // English translations (base language)
 export const en = {
+  "input.skillsAndMcp": "Skills & MCP",
+  "input.filterAll": "All",
+  "input.filterSkills": "Skills",
   "nodeEditor.mcpConfirm": "Confirm mcp tool calls",
   "nodeEditor.mcpConfirm.desc": "Set false to skip mcp approval for this node, including automatic execution.",
   "nodeEditor.vaultTools.desc": "Built-in vault tool access. External mcp and skill tools have separate permissions.",

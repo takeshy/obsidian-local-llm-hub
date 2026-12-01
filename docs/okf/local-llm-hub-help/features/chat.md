@@ -26,4 +26,6 @@ Automatic history is separate. Its maximum saved chat setting removes oldest his
 
 ## MCP approval and read-only tools
 
+Use **Skills & MCP** in the chat input to select skills and servers. The **All**, **Skills** and **MCP** filters change the visible list while keeping checked items active.
+
 The Vault tool menu and slash commands support read-only mode for search and reading without file changes. MCP calls require approval unless the server has Always approve enabled or the tool is in its allowed list. The dialog shows the server, tool, and arguments and offers Allow once, Always allow this tool, or Deny. Closing it denies the call. Remove an allowed tool in MCP server settings and save to require approval again.

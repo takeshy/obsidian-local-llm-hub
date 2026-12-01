@@ -2405,6 +2405,24 @@ body.llm-hub-hide-workspace-folder .nav-folder:has(> .nav-folder-title[data-path
   content: "📊 ";
 }
 
+/* History count in the local chat's Vault menu */
+.workspace-leaf-content[data-type="local-llm-chat-view"] .llm-hub-vault-tool-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: 12px;
+  color: var(--text-normal);
+}
+
+.workspace-leaf-content[data-type="local-llm-chat-view"] .llm-hub-vault-tool-checkbox select {
+  flex: none;
+  width: 4.5em;
+  font-size: inherit;
+}
+
 /* ===================================================================== */
 /* Settings tab */
 .llm-hub-settings-section {

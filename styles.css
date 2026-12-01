@@ -2405,6 +2405,24 @@ body.llm-hub-hide-workspace-folder .nav-folder:has(> .nav-folder-title[data-path
   content: "📊 ";
 }
 
+/* History count in the local chat's Vault menu */
+.workspace-leaf-content[data-type="local-llm-chat-view"] .llm-hub-vault-tool-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: 12px;
+  color: var(--text-normal);
+}
+
+.workspace-leaf-content[data-type="local-llm-chat-view"] .llm-hub-vault-tool-checkbox select {
+  flex: none;
+  width: 4.5em;
+  font-size: inherit;
+}
+
 /* ===================================================================== */
 /* Settings tab */
 .llm-hub-settings-section {
@@ -4057,6 +4075,17 @@ button.llm-hub-fork-btn {
 }
 
 /* Filter (or title) and the close button stay put while the list scrolls. */
+.llm-hub-chip-group-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75em;
+  padding: 4px 8px;
+}
+.llm-hub-chip-group-filter label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
 .llm-hub-skill-dropdown-header {
   display: flex;
   align-items: center;
@@ -4084,15 +4113,9 @@ button.llm-hub-fork-btn {
   font-size: var(--font-ui-small);
 }
 
-.llm-hub-skill-dropdown-title {
-  flex: 1;
-  min-width: 0;
-  padding: 0 6px;
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
-}
 
 .llm-hub-skill-dropdown-close {
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   justify-content: center;

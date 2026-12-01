@@ -1,5 +1,8 @@
 // Japanese translations
 export const ja: Record<string, string> = {
+  "input.skillsAndMcp": "スキル・MCP",
+  "input.filterAll": "すべて",
+  "input.filterSkills": "スキル",
   "nodeEditor.vaultTools.desc": "組み込みVaultツールのアクセス範囲です。外部MCPやスキルの権限は別途設定します。",
   // Common
   "common.error": "エラー: ",
