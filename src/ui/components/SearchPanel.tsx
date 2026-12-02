@@ -68,6 +68,7 @@ export default function SearchPanel({ plugin, onChatWithResults }: SearchPanelPr
   const [searchFileExtensions, setSearchFileExtensions] = useState("");
 
   // RAG settings section state
+  const [isSavingHybrid, setIsSavingHybrid] = useState(false);
   const [showRagConfig, setShowRagConfig] = useState(false);
   const [chunkSize, setChunkSize] = useState(() => {
     const setting = plugin.getRagSetting(
@@ -158,6 +159,17 @@ export default function SearchPanel({ plugin, onChatWithResults }: SearchPanelPr
   };
 
   // Handle RAG config field updates
+  const handleHybridSearchChange = async (enabled: boolean) => {
+    setIsSavingHybrid(true);
+    try {
+      await plugin.updateRagSetting(selectedRagSetting, { hybridSearch: enabled });
+    } catch (error) {
+      new Notice(t("common.error") + String(error));
+    } finally {
+      setIsSavingHybrid(false);
+    }
+  };
+
   const handleChunkSizeChange = useCallback((value: number) => {
     setChunkSize(value);
     if (selectedRagSetting) {
@@ -584,6 +596,18 @@ export default function SearchPanel({ plugin, onChatWithResults }: SearchPanelPr
         </div>
         {showRagConfig && (
           <div className="llm-hub-rag-config-section">
+            {currentRagSetting && (
+              <label className="llm-hub-search-param-label" title={t("settings.hybridSearch.desc")}>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={currentRagSetting.hybridSearch === true}
+                  disabled={isSearching || ragSyncing || isSavingHybrid}
+                  onChange={e => { void handleHybridSearchChange(e.target.checked); }}
+                />
+                {t("settings.hybridSearch")}
+              </label>
+            )}
             {isInternalRag && (
               <>
                 <div className="llm-hub-rag-config-row">

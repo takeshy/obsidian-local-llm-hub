@@ -12,6 +12,7 @@ import {
 } from "react";
 import { TFile, Notice } from "obsidian";
 import { Plus, History, Trash2 } from "lucide-react";
+import { showChatSelectionPreview } from "obsidian-llm-hub-common/chat";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import {
   type Message,
@@ -131,7 +132,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const [selectedRagSetting, setSelectedRagSetting] = useState<string | null>(plugin.getSelectedRagSettingName());
   const [vaultToolMode, setVaultToolMode] = useState<VaultToolMode>(plugin.settings.vaultToolMode ?? "all");
   const [vaultFiles, setVaultFiles] = useState<string[]>([]);
-  const [hasSelection, setHasSelection] = useState(false);
+
   const [availableSkills, setAvailableSkills] = useState<SkillMetadata[]>(getBuiltinSkillMetadata);
   // Chats carry over the previous skill selection, even an empty one; only a
   // user who never touched the list starts from the shipped defaults.
@@ -545,17 +546,6 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     inputAreaRef.current?.setInputValue(t("chat.helpQuestionDraft"));
     inputAreaRef.current?.focus();
   }, []);
-
-  // Check for selection
-  useEffect(() => {
-    const checkSelection = () => {
-      const sel = plugin.getSelection();
-      setHasSelection(!!sel);
-    };
-    const interval = window.setInterval(checkSelection, 2000);
-    checkSelection();
-    return () => window.clearInterval(interval);
-  }, [plugin]);
 
   const refreshVaultFiles = useCallback(() => {
     const files = plugin.app.vault.getFiles()
@@ -1229,6 +1219,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
       {/* Input */}
       <InputArea
         ref={inputAreaRef}
+        onSelectionHover={() => showChatSelectionPreview(plugin.app, () => plugin.getSelection())}
         onSend={sendMessage}
         onStop={handleStop}
         onCompact={() => { void handleCompact(); }}
@@ -1248,8 +1239,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         vaultToolMode={vaultToolMode}
         onVaultToolModeChange={handleVaultToolModeChange}
         vaultFiles={vaultFiles}
-        hasSelection={hasSelection}
-        app={plugin.app}
+        plugin={plugin}
         mcpServerInfos={mcpServerInfos}
         enabledMcpServerIds={enabledMcpServerIds}
         onMcpServerToggle={handleMcpServerToggle}

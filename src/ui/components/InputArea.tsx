@@ -11,7 +11,9 @@ import { clampReadAloudRate, MAX_READ_ALOUD_RATE, MIN_READ_ALOUD_RATE } from "ob
 import { InputArea as SharedInputArea } from "obsidian-llm-hub-common";
 import { Composer, Autocomplete, Attachments, VaultToolControl, ChipRow, ReadAloudChip, VoiceConversationChip, InputButtons, SearchSelector, ModelRow } from "obsidian-llm-hub-common";
 import { useState, useRef, useEffect, type ClipboardEvent, KeyboardEvent, ChangeEvent, forwardRef, useImperativeHandle } from "react";
-import { Notice, Platform, type App } from "obsidian";
+import type { LocalLlmHubPlugin } from "src/plugin";
+import { useChatSelection } from "./chat/useChatSelection";
+import { Notice, Platform } from "obsidian";
 import type { Attachment, VaultToolMode } from "src/types";
 import type { McpServerInfo } from "src/core/mcpManager";
 import type { SkillMetadata } from "src/core/skillsLoader";
@@ -35,6 +37,7 @@ interface SlashCommandItem {
 }
 
 interface InputAreaProps {
+  onSelectionHover: () => (() => void) | void;
   onSend: (content: string, attachments?: Attachment[], skillPath?: string) => void | Promise<void>;
   onStop?: () => void;
   onCompact?: () => void;
@@ -54,8 +57,7 @@ interface InputAreaProps {
   enabledMcpServerIds: Set<string>;
   onMcpServerToggle: (serverId: string, enabled: boolean) => void;
   vaultFiles: string[];
-  hasSelection: boolean;
-  app: App;
+  plugin: LocalLlmHubPlugin;
   slashCommands?: SlashCommandItem[];
   availableSkills?: SkillMetadata[];
   activeSkillPaths?: string[];
@@ -117,8 +119,8 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
   enabledMcpServerIds,
   onMcpServerToggle,
   vaultFiles,
-  hasSelection,
-  app,
+  plugin,
+  onSelectionHover,
   slashCommands,
   availableSkills,
   activeSkillPaths,
@@ -149,6 +151,8 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
   const [slashIndex, setSlashIndex] = useState(0);
   const [filteredSlashCommands, setFilteredSlashCommands] = useState<SlashCommandItem[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { app } = plugin;
+  const { hasSelection, prefillSelection } = useChatSelection(plugin, textareaRef, setInput);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mentionAutocompleteRef = useRef<HTMLDivElement>(null);
   const vaultToolMenuRef = useRef<HTMLDivElement>(null);
@@ -642,8 +646,9 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
         </InputButtons>
 
         </>}
-      composer={<Composer classPrefix="llm-hub" textareaRef={textareaRef}
+      composer={<Composer classPrefix="llm-hub" textareaRef={textareaRef} onSelectionHover={onSelectionHover}
           textarea={{ value: input,
+          onFocus: prefillSelection,
           onChange: handleInputChange,
           onPaste: handleImagePaste,
           onKeyDown: handleKeyDown,

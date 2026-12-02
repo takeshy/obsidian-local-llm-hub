@@ -134,6 +134,8 @@ Configure your LLM server and models in Local LLM Hub, then select a Local LLM H
 
 Streaming chat with your local LLM. Thinking display, file attachments, `@` mentions for vault notes, multiple sessions.
 
+Select text in a note and focus an empty chat input to insert `{selection}` automatically. Type your request after it, or delete it to leave the selection out. Hover over the highlighted `{selection}` to preview the first 48 characters of the selected text.
+
 To discuss a note, type `@` and select it, or enter `[[Note]]` / `[[folder/Note.md]]`. Selecting a file inserts a visible wikilink. Sent chat messages retain the original references, including paths with spaces and multiple files. Only the model request adds type and byte size beside each tool-readable reference; file contents and reading instructions are not added to the displayed message. Manually typed `@folder/Note.md` is also supported (use the full vault-relative path). With Vault tools enabled, references are sent as exact vault-relative paths and the model is instructed to use `read_note` to fetch their contents; this requires a model that supports tool calling. The request includes file type and byte size without reading the body. Avoiding automatic full-file expansion prevents large files from consuming excessive tokens; the model can choose partial reads where supported. With Vault tools disabled, or when using AnythingLLM, the referenced text is included directly instead. References do not appear as attachment chips. To supply a note's text directly regardless of Vault tool settings, use the attachment button. PDF text is extracted when available.
 
 With Ollama, directly attached PDFs contribute their extractable text and images are sent as images. Both remain available for follow-up questions while their original message is in the chat history sent to the model. Scanned pages need a text layer for PDF text extraction.
@@ -194,7 +196,7 @@ Index your vault with a local embedding model (e.g. `nomic-embed-text`). Relevan
 
 #### Hybrid search (BM25 + vector + RRF)
 
-Enable **Hybrid search** separately for each RAG setting (off by default). It combines keyword and vector rankings using reciprocal rank fusion, then applies Top K. **Candidates per search** defaults to 30 per channel; RRF k defaults to 60. The cosine threshold applies only to vector candidates, so exact keyword matches can still appear below it. Fused scores are RRF scores, not cosine similarities.
+Enable **Hybrid search** separately for each RAG setting (off by default). In the RAG search tab, select an index and open the gear beside its name to change this setting. It combines keyword and vector rankings using reciprocal rank fusion, then applies Top K. **Candidates per search** defaults to 30 per channel; RRF k defaults to 60. The cosine threshold applies only to vector candidates, so exact keyword matches can still appear below it. Fused scores are RRF scores, not cosine similarities.
 
 The first hybrid search or enabled sync automatically creates `bm25.json` beside the existing index files using their stored text, without re-embedding. Subsequent syncs update added, changed, and deleted chunks. Combined and external indexes build their keyword index in memory and do not write to external directories. Disabling hybrid search keeps vector-only retrieval and skips BM25 cache I/O.
 
