@@ -381,17 +381,6 @@ to use the server default, and check the server's output limit. Thinking also
 uses the generation budget. Other empty tool continuations are attempted up
 to three times, with the finish reason included in the warning.
 
-### Using Cloud LLMs (OpenAI, Gemini, etc.)
-
-The "LM Studio (OpenAI compatible)" framework works with any OpenAI-compatible API endpoint, including cloud services:
-
-| Service | Base URL | API Key |
-|---------|----------|---------|
-| OpenAI | `https://api.openai.com` | Your OpenAI API key |
-| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | Your Gemini API key |
-
-**RAG with cloud LLMs**: Cloud LLMs cannot use local embedding models directly. To use RAG, configure the **Embedding server URL** in RAG settings to point to a local Ollama instance (e.g. `http://localhost:11434`) and select an embedding model like `nomic-embed-text`.
-
 ---
 
 ## Installation
