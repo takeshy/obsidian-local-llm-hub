@@ -306,17 +306,6 @@ AI による変更の自動追跡、差分表示、ワンクリック復元。
 | vLLM | `/v1/chat/completions` | SSE | `<think>` タグ | `tools` パラメータ |
 | AnythingLLM | `/v1/openai/chat/completions` | SSE | `<think>` タグ | `tools` パラメータ |
 
-### クラウド LLM の利用（OpenAI、Gemini 等）
-
-「LM Studio（OpenAI 互換）」フレームワークは、クラウドサービスを含むすべての OpenAI 互換 API エンドポイントで動作します:
-
-| サービス | ベース URL | API キー |
-|----------|-----------|----------|
-| OpenAI | `https://api.openai.com` | OpenAI API キー |
-| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | Gemini API キー |
-
-**クラウド LLM で RAG を使う場合**: クラウド LLM はローカルの埋め込みモデルを直接利用できません。RAG を使うには、RAG 設定の **Embedding サーバー URL** にローカルの Ollama インスタンス（例: `http://localhost:11434`）を指定し、`nomic-embed-text` などの埋め込みモデルを選択してください。
-
 ---
 
 ## インストール
