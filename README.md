@@ -172,6 +172,8 @@ For large text files, `read_note` supports inclusive, 1-based `startLine` / `end
 
 Open the Vault menu next to the chat input to choose **All**, **No discovery**, **Read only**, or **Off**.
 
+Turn on **Auto-approve note creation and edits** in that menu to skip write confirmations in chat. The initial target, **Any**, covers all locations allowed by the Vault tools. Select a file to limit approval to that file, or a folder to include its subfolders. The input shows the active target, and the selection carries over to the next chat. Deleting, moving, and renaming notes still require confirmation.
+
 In **Settings -> Workspace -> LLM vault tool folders**, you can restrict LLM vault tools and LLM-triggered skill workflows to selected vault-relative folders. Leave it empty to allow the whole vault. This setting is separate from the RAG index folders setting and does not restrict RAG, manual attachments, `@note` mentions, MCP tools, or scripts.
 
 The selected Vault mode controls the model's built-in Vault tools. **Vault: no discovery** disables `search_notes` and `list_notes`, avoiding slow, token-heavy Vault exploration while keeping direct access to explicitly referenced/current notes. It does not disable RAG; use the separate RAG toggle to control retrieval from the RAG index.

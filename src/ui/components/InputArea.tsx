@@ -1,3 +1,5 @@
+import type { ChatWriteApproval } from "obsidian-llm-hub-common/core";
+import { chooseWriteApprovalTarget } from "obsidian-llm-hub-common/vault";
 import {
   acceptedAttachmentTypes,
   attachmentKindFor,
@@ -9,7 +11,7 @@ import {
 import type { VoiceChatSettings, VoiceConversationSession } from "obsidian-llm-hub-common/chat";
 import { clampReadAloudRate, MAX_READ_ALOUD_RATE, MIN_READ_ALOUD_RATE } from "obsidian-llm-hub-common/chat";
 import { InputArea as SharedInputArea } from "obsidian-llm-hub-common";
-import { Composer, Autocomplete, Attachments, VaultToolControl, ChipRow, ReadAloudChip, VoiceConversationChip, InputButtons, SearchSelector, ModelRow } from "obsidian-llm-hub-common";
+import { Composer, Autocomplete, Attachments, VaultToolControl, WriteApprovalChip, ChipRow, ReadAloudChip, VoiceConversationChip, InputButtons, SearchSelector, ModelRow } from "obsidian-llm-hub-common";
 import { useState, useRef, useEffect, type ClipboardEvent, KeyboardEvent, ChangeEvent, forwardRef, useImperativeHandle } from "react";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import { useChatSelection } from "./chat/useChatSelection";
@@ -51,6 +53,9 @@ interface InputAreaProps {
   selectedRagSetting: string | null;
   onRagSettingChange: (setting: string | null) => void;
   ragSearchAvailable: boolean;
+  chatWriteApproval: ChatWriteApproval;
+  onWriteApprovalChange: (approval: ChatWriteApproval) => void;
+  writeTargetFolders?: string[];
   vaultToolMode: VaultToolMode;
   onVaultToolModeChange: (mode: VaultToolMode) => void;
   mcpServerInfos: McpServerInfo[];
@@ -113,6 +118,9 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
   selectedRagSetting,
   ragSearchAvailable,
   onRagSettingChange,
+  chatWriteApproval,
+  onWriteApprovalChange,
+  writeTargetFolders,
   vaultToolMode,
   onVaultToolModeChange,
   mcpServerInfos,
@@ -539,10 +547,12 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
   };
 
 
+  const writesAvailable = (vaultToolMode === "all" || vaultToolMode === "noSearch");
   return (
     <SharedInputArea classPrefix="llm-hub"
       beforeInput={<>
       <ChipRow classPrefix="llm-hub">
+        {writesAvailable && chatWriteApproval.enabled && <WriteApprovalChip classPrefix="llm-hub" target={chatWriteApproval.target} />}
         {/* Reading aloud stays visible outside the transcript while it is on */}
         {voiceChatSettings.autoReadAloud && <ReadAloudChip
           classPrefix="llm-hub"
@@ -624,6 +634,12 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
             modes={VAULT_TOOL_MODES}
             mode={vaultToolMode}
             onModeChange={onVaultToolModeChange}
+            writeApproval={writesAvailable ? {
+              ...chatWriteApproval,
+              onToggle: enabled => onWriteApprovalChange({ ...chatWriteApproval, enabled }),
+              onChooseTarget: () => chooseWriteApprovalTarget(app, writeTargetFolders,
+                target => onWriteApprovalChange({ ...chatWriteApproval, target })),
+            } : undefined}
             historyLimit={{
               label: t("input.historyLimit"),
               value: maxPreviousMessages,

@@ -130,6 +130,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const [currentModel, setCurrentModel] = useState(plugin.settings.llmConfig.model);
   const [ragSettingNames, setRagSettingNames] = useState<string[]>(plugin.getRagSettingNames());
   const [selectedRagSetting, setSelectedRagSetting] = useState<string | null>(plugin.getSelectedRagSettingName());
+  const [chatWriteApproval, setChatWriteApproval] = useState(plugin.settings.chatWriteApproval);
   const [vaultToolMode, setVaultToolMode] = useState<VaultToolMode>(plugin.settings.vaultToolMode ?? "all");
   const [vaultFiles, setVaultFiles] = useState<string[]>([]);
 
@@ -238,6 +239,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
       // Sync RAG settings
       setRagSettingNames(plugin.getRagSettingNames());
       setSelectedRagSetting(plugin.getSelectedRagSettingName());
+      setChatWriteApproval(plugin.settings.chatWriteApproval);
       setVoiceChatSettings({ ...plugin.settings.voiceChat });
     };
     const onRagChanged = () => {
@@ -1050,6 +1052,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                   app: plugin.app,
                   mcpManager: plugin.mcpManager,
                   vaultToolMode,
+                  chatWriteApproval: plugin.settings.chatWriteApproval,
                   vaultToolAllowedFolders: plugin.settings.vaultToolAllowedFolders,
                   pdfInputMode: llmConfig.pdfInputMode === "native" && llmConfig.framework !== "ollama"
                     ? "native"
@@ -1235,6 +1238,13 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         onRagSettingChange={(setting) => {
           setSelectedRagSetting(setting);
           void plugin.selectRagSetting(setting);
+        }}
+        chatWriteApproval={chatWriteApproval}
+        writeTargetFolders={plugin.settings.vaultToolAllowedFolders}
+        onWriteApprovalChange={approval => {
+          setChatWriteApproval(approval);
+          plugin.settings.chatWriteApproval = approval;
+          void plugin.saveSettings();
         }}
         vaultToolMode={vaultToolMode}
         onVaultToolModeChange={handleVaultToolModeChange}

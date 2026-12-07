@@ -16,6 +16,8 @@ import {
   readNote,
 } from "obsidian-llm-hub-common/vault";
 import {
+  autoApprovesNoteWrite,
+  type ChatWriteApproval,
   assertVaultToolFileAllowed,
   assertVaultToolFolderNavigable,
   assertVaultToolPathAllowed,
@@ -53,6 +55,7 @@ export type SkillWorkflowExecutor = (workflowId: string, variablesJson?: string)
 export interface ToolExecutorOptions {
   app: App;
   onProposeEdit?: ProposeEditCallback;
+  chatWriteApproval?: ChatWriteApproval;
   mcpManager?: McpManager;
   onRunSkillWorkflow?: SkillWorkflowExecutor;
   vaultToolAllowedFolders?: string[];
@@ -91,7 +94,7 @@ export async function executeToolCall(
   const allowedFolders = options.vaultToolAllowedFolders;
 
   try {
-    if (options.vaultToolMode === "readOnly" && !isVaultToolAllowed(toolCall.name, options.vaultToolMode)) {
+    if (options.vaultToolMode && !isVaultToolAllowed(toolCall.name, options.vaultToolMode)) {
       return { success: false, result: `Vault tool is disabled in ${options.vaultToolMode} mode: ${toolCall.name}` };
     }
     switch (toolCall.name) {
@@ -226,7 +229,7 @@ export async function executeToolCall(
           return { success: false, result: `File already exists: ${path}` };
         }
         let decision: ProposeEditDecision | undefined;
-        if (options.onProposeEdit) {
+        if (options.onProposeEdit && !autoApprovesNoteWrite(path, options.chatWriteApproval)) {
           decision = await options.onProposeEdit(path, "", content, { mode: "create" });
           const rejection = rejectedEditResult(decision);
           if (rejection) return rejection;
@@ -358,7 +361,7 @@ export async function executeToolCall(
         }
 
         let decision: ProposeEditDecision | undefined;
-        if (options.onProposeEdit) {
+        if (options.onProposeEdit && !autoApprovesNoteWrite(file.path, options.chatWriteApproval)) {
           decision = await options.onProposeEdit(path, existing, newContent);
           const rejection = rejectedEditResult(decision);
           if (rejection) return rejection;
@@ -431,7 +434,7 @@ export async function executeToolCall(
           }
         };
 
-        if (options.onProposeEdit) {
+        if (options.onProposeEdit && !autoApprovesNoteWrite(file.path, options.chatWriteApproval)) {
           const decision = await options.onProposeEdit(path, oldContent, newContent);
           const rejection = rejectedEditResult(decision);
           if (rejection) return rejection;

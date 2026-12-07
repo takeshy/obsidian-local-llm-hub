@@ -195,7 +195,7 @@ const bulkProposeEdit: ToolDefinition = {
   type: "function",
   function: {
     name: "bulk_propose_edit",
-    description: "Propose full-content edits to multiple existing vault files. Each diff requires user confirmation.",
+    description: "Propose full-content edits to multiple existing vault files. The chat write approval setting applies to each file.",
     parameters: {
       type: "object",
       properties: {

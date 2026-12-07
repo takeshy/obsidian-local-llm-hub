@@ -8967,3 +8967,20 @@ button.llm-hub-fork-btn {
 .llm-hub-grounding-save-notice strong { color: var(--text-normal); }
 .llm-hub-grounding-save-notice p { margin: 4px 0 0; }
 .llm-hub-google-search-suggestions { display: block; width: 100%; border: 0; }
+
+.llm-hub-write-target,
+.llm-hub-write-approval-chip {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.llm-hub-write-approval-chip {
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+}

@@ -282,6 +282,47 @@ describe("executeToolCall vault files", () => {
     expect(await vault.cachedRead(file)).toBe("before");
   });
 
+  it("auto-approves creation and edits with Any, within the allowed Vault scope", async () => {
+    const vault = new MockVault();
+    const onProposeEdit = vi.fn(async () => false);
+    const options = {
+      app: createApp(vault), onProposeEdit, chatWriteApproval: { enabled: true, target: "" },
+      vaultToolAllowedFolders: ["Notes"],
+    };
+    for (const name of ["create_note", "update_note", "propose_edit"]) {
+      const result = await executeToolCall(call(name, { path: "Notes/New.md", content: name }), options);
+      expect(result.success).toBe(true);
+    }
+    const outside = call("create_note", { path: "Private/New.md", content: "outside" });
+    expect((await executeToolCall(outside, options)).success).toBe(false);
+    for (const mode of ["none", "readOnly"] as const) {
+      const write = call("update_note", { path: "Notes/New.md", content: "blocked" });
+      expect((await executeToolCall(write, { ...options, vaultToolMode: mode })).success).toBe(false);
+    }
+    expect(onProposeEdit).not.toHaveBeenCalled();
+    for (const name of ["delete_note", "rename_note"]) {
+      const args = name === "delete_note" ? { path: "Notes/New.md" } : { oldPath: "Notes/New.md", newPath: "Notes/Old.md" };
+      expect((await executeToolCall(call(name, args), options)).success).toBe(false);
+    }
+    expect(onProposeEdit).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["Diary/", "Diary/2026/Entry.md", "Diary-old/Entry.md"],
+    ["Notes/A.md", "Notes/A.md", "Notes/A.md.bak"],
+  ])("checks target %s independently for each bulk edit", async (target, inside, outside) => {
+    const vault = new MockVault();
+    const approved = vault.addFile(inside, "before");
+    const untouched = vault.addFile(outside, "before");
+    const onProposeEdit = vi.fn(async () => false);
+    await executeToolCall(call("bulk_propose_edit", {
+      edits: [inside, outside].map(path => ({ path, content: "after" })),
+    }), { app: createApp(vault), onProposeEdit, chatWriteApproval: { enabled: true, target } });
+    expect(await vault.cachedRead(approved)).toBe("after");
+    expect(await vault.cachedRead(untouched)).toBe("before");
+    expect(onProposeEdit).toHaveBeenCalledTimes(1);
+  });
+
   it("requires confirmation before creating a note", async () => {
     const vault = new MockVault();
     const onProposeEdit = vi.fn(async () => ({ accepted: false, cancelled: true }));

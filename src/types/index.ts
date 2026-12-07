@@ -1,3 +1,4 @@
+import { DEFAULT_CHAT_WRITE_APPROVAL, type ChatWriteApproval } from "obsidian-llm-hub-common/core";
 import { DEFAULT_HYBRID_SEARCH, type HybridSearchOptions } from "obsidian-llm-hub-common/core";
 import type { McpServerConfig } from "obsidian-llm-hub-common/core";
 import { DEFAULT_VOICE_CHAT_SETTINGS, type VoiceChatSettings } from "obsidian-llm-hub-common/core";
@@ -221,6 +222,7 @@ export interface LocalLlmHubSettings {
   skillsFolder: string;
   hideWorkspaceFolder: boolean;
   /** Vault-relative folders that LLM-driven vault tools may access. Empty allows the whole vault. */
+  chatWriteApproval: ChatWriteApproval;
   vaultToolAllowedFolders: string[];
   lastSelectedWorkflowPath?: string;
   /** Last used model for Timeline AI rewrite. */
@@ -279,6 +281,7 @@ export const DEFAULT_SETTINGS: LocalLlmHubSettings = {
   workspaceFolder: WORKSPACE_FOLDER,
   skillsFolder: SKILLS_FOLDER,
   hideWorkspaceFolder: true,
+  chatWriteApproval: DEFAULT_CHAT_WRITE_APPROVAL,
   vaultToolAllowedFolders: [],
   knowledgeSources: [],
   mcpServers: [],

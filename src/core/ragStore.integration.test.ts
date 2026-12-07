@@ -7,7 +7,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 
-vi.mock("obsidian", () => ({
+vi.mock("obsidian", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("obsidian")>()),
   App: class {},
   TFile: class {},
   loadPdfJs: vi.fn(),
