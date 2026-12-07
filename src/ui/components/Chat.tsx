@@ -41,7 +41,8 @@ import {
   type ChatStorageHost,
   type CommandVariableSources,
 } from "obsidian-llm-hub-common/chat";
-import { getVaultTools, readNoteTool, skillWorkflowTool, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
+import { getVaultTools, readNoteTool, replaceActiveNoteTool, REWRITE_ACTIVE_NOTE_PROMPT, skillWorkflowTool, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
+import { isVaultTextFile } from "src/core/vaultFileTypes";
 import { EXECUTE_JAVASCRIPT_TOOL } from "src/core/sandboxExecutor";
 import { executeToolCall, type ToolExecutionResult } from "src/core/toolExecutor";
 import { GET_WORKFLOW_SPEC_TOOL, GET_WORKFLOW_SPEC_TOOL_NAME, handleGetWorkflowSpec } from "src/workflow/workflowSpec";
@@ -727,6 +728,8 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     // Populated while the turn runs; the teardown has to reach it whichever
     // way the turn ended.
     const temporaryAgentPluginServerIds: string[] = [];
+    const openFile = plugin.app.workspace.getActiveFile();
+    const activeNoteTurn = openFile && isVaultTextFile(openFile) ? { file: openFile } : undefined;
 
     await runChatTurn<{ startTime: number }>({
       messages, setMessages, setIsLoading, setStreamingContent, setStreamingThinking,
@@ -844,6 +847,10 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
             new Notice(t("chat.anythingLlmToolsNotSupported"));
           }
           const tools = [...vaultTools, ...mcpTools];
+          if (activeNoteTurn && vaultTools.some(tool => tool.function.name === "propose_edit")) {
+            tools.push(replaceActiveNoteTool);
+            systemPrompt += REWRITE_ACTIVE_NOTE_PROMPT;
+          }
 
           // Vault skills are loaded lazily — their SKILL.md (workflow IDs,
           // inputVariables, full instructions) is only reachable via read_note.
@@ -1050,6 +1057,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                   }
                   : await executeToolCall(tc, {
                   app: plugin.app,
+                  activeNoteTurn,
                   mcpManager: plugin.mcpManager,
                   vaultToolMode,
                   chatWriteApproval: plugin.settings.chatWriteApproval,

@@ -102,6 +102,12 @@ class MockVault {
     file.stat.size = content.length;
   }
 
+  async process(file: TFile, transform: (current: string) => string): Promise<string> {
+    const result = transform(await this.read(file));
+    await this.modify(file, result);
+    return result;
+  }
+
   rename(oldPath: string, newPath: string): void {
     const file = this.files.get(oldPath);
     if (!file) return;
@@ -218,6 +224,61 @@ describe("executeToolCall vault files", () => {
     vault.addFile("Notes/Large.md", Array.from({ length: 10000 }, (_, i) => `line ${i + 1}`).join("\n"));
     const result = await executeToolCall(call("read_note", { path: "Notes/Large.md", startLine: 5000, endLine: 5001 }), { app: createApp(vault) });
     expect(result).toEqual({ success: true, result: 'Lines 5000-5001 of 10000 from "Notes/Large.md"\n\nline 5000\nline 5001\n' });
+  });
+
+  it("rewrites the Japanese-named note read this turn after focus moves elsewhere", async () => {
+    const vault = new MockVault();
+    const file = vault.addFile("メモ/各AIエージェントからの声!.md", "# 見出し\n本文です。");
+    const other = vault.addFile("メモ/別のノート.md", "別の本文");
+    const app = createApp(vault);
+    vi.spyOn(app.workspace, "getActiveFile").mockReturnValue(other);
+    const onProposeEdit = vi.fn(async () => true);
+    const options = { app, activeNoteTurn: { file }, onProposeEdit };
+    const edit = call("replace_active_note", { content: "# Heading\nBody text." });
+
+    expect((await executeToolCall(edit, options)).success).toBe(false);
+    const read = await executeToolCall(call("get_active_note", {}), options);
+    expect(read.result).toContain(file.path);
+    expect((await executeToolCall(edit, options)).success).toBe(true);
+    expect(onProposeEdit).toHaveBeenCalledWith(file.path, "# 見出し\n本文です。", "# Heading\nBody text.");
+    expect(await vault.read(file)).toBe("# Heading\nBody text.");
+    expect(await vault.read(other)).toBe("別の本文");
+  });
+
+  it("honors folder restrictions, read-only mode and cancellation for active note rewrites", async () => {
+    const vault = new MockVault();
+    const file = vault.addFile("メモ/原文.md", "原文");
+    const onProposeEdit = vi.fn(async () => ({ accepted: false, cancelled: true }));
+    const options = { app: createApp(vault), activeNoteTurn: { file }, onProposeEdit };
+    const edit = call("replace_active_note", { content: "translation" });
+
+    await executeToolCall(call("get_active_note", {}), options);
+    for (const vaultToolMode of ["none", "readOnly"] as const) {
+      expect((await executeToolCall(edit, { ...options, vaultToolMode })).success).toBe(false);
+    }
+    expect((await executeToolCall(edit, { ...options, vaultToolAllowedFolders: ["Other"] })).success).toBe(false);
+    expect(onProposeEdit).not.toHaveBeenCalled();
+    expect((await executeToolCall(edit, options)).cancelled).toBe(true);
+    expect(await vault.read(file)).toBe("原文");
+  });
+
+  it("preserves edits made after reading or during approval", async () => {
+    const vault = new MockVault();
+    const file = vault.addFile("原稿.md", "初稿");
+    const options = { app: createApp(vault), activeNoteTurn: { file } };
+    const read = call("get_active_note", {});
+    const edit = call("replace_active_note", { content: "translation" });
+
+    await executeToolCall(read, options);
+    await vault.modify(file, "改訂版");
+    expect((await executeToolCall(edit, options)).success).toBe(false);
+    await executeToolCall(read, options);
+    const result = await executeToolCall(edit, {
+      ...options,
+      onProposeEdit: async () => { await vault.modify(file, "最終版"); return true; },
+    });
+    expect(result.success).toBe(false);
+    expect(await vault.read(file)).toBe("最終版");
   });
 
   it("asks for confirmation before update_note changes a file", async () => {

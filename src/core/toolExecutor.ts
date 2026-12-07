@@ -55,6 +55,7 @@ export type SkillWorkflowExecutor = (workflowId: string, variablesJson?: string)
 export interface ToolExecutorOptions {
   app: App;
   onProposeEdit?: ProposeEditCallback;
+  activeNoteTurn?: { file: TFile; readContent?: string };
   chatWriteApproval?: ChatWriteApproval;
   mcpManager?: McpManager;
   onRunSkillWorkflow?: SkillWorkflowExecutor;
@@ -328,12 +329,13 @@ export async function executeToolCall(
       }
 
       case "get_active_note": {
-        const activeFile = app.workspace.getActiveFile();
+        const activeFile = options.activeNoteTurn?.file ?? app.workspace.getActiveFile();
         if (!activeFile) {
           return { success: true, result: "No vault file is currently open." };
         }
         assertVaultToolFileAllowed(activeFile, allowedFolders);
         const content = await app.vault.cachedRead(activeFile);
+        if (options.activeNoteTurn) options.activeNoteTurn.readContent = content;
         return {
           success: true,
           result: `Path: ${activeFile.path}\nSize: ${activeFile.stat.size} bytes\nModified: ${new Date(activeFile.stat.mtime).toISOString()}\n\n${content}`,
@@ -415,38 +417,50 @@ export async function executeToolCall(
         return { success: true, result: `Created folder: ${path}` };
       }
 
+      case "replace_active_note":
       case "propose_edit": {
-        const path = args.path as string;
+        const activeNote = toolCall.name === "replace_active_note" ? options.activeNoteTurn : undefined;
+        if (toolCall.name === "replace_active_note" && activeNote?.readContent === undefined) {
+          return { success: false, result: "Read the open note with get_active_note before replacing it." };
+        }
+        const path = activeNote?.file.path ?? (args.path as string);
         assertVaultToolPathAllowed(path, allowedFolders);
-        const newContent = args.content as string;
+        const newContent = args.content;
+        if (typeof newContent !== "string") return { success: false, result: "content must be the full revised text." };
         const file = app.vault.getAbstractFileByPath(path);
-        if (!(file instanceof TFile)) {
+        if (!(file instanceof TFile) || (activeNote && file !== activeNote.file)) {
           return { success: false, result: `File not found: ${path}` };
         }
         assertVaultToolFileAllowed(file, allowedFolders);
+        if (activeNote && !isVaultTextFile(file)) {
+          return { success: false, result: "Only text notes can be rewritten." };
+        }
         const oldContent = await app.vault.cachedRead(file);
-
-        const saveEditHistory = async () => {
-          const historyManager = getEditHistoryManager();
-          if (historyManager) {
-            await historyManager.ensureSnapshot(path);
-            historyManager.saveEdit({ path, modifiedContent: newContent, source: "propose_edit" });
-          }
-        };
-
-        if (options.onProposeEdit && !autoApprovesNoteWrite(file.path, options.chatWriteApproval)) {
-          const decision = await options.onProposeEdit(path, oldContent, newContent);
-          const rejection = rejectedEditResult(decision);
-          if (rejection) return rejection;
-          await saveEditHistory();
-          await app.vault.modify(file, newContent);
-          await openFileIfRequested(app, file, decision);
-          return { success: true, result: `Edit applied to ${path}` };
+        const changedMessage = "The note has changed. Read it again before proposing another edit.";
+        if (activeNote && oldContent !== activeNote.readContent) {
+          return { success: false, result: changedMessage };
         }
 
-        // No callback - apply directly
-        await saveEditHistory();
-        await app.vault.modify(file, newContent);
+        let decision: ProposeEditDecision | undefined;
+        if (options.onProposeEdit && !autoApprovesNoteWrite(file.path, options.chatWriteApproval)) {
+          decision = await options.onProposeEdit(path, oldContent, newContent);
+          const rejection = rejectedEditResult(decision);
+          if (rejection) return rejection;
+        }
+
+        const historyManager = getEditHistoryManager();
+        if (historyManager) await historyManager.ensureSnapshot(path);
+        if (activeNote) {
+          await app.vault.process(file, current => {
+            if (file.path !== path || current !== oldContent) throw new Error(changedMessage);
+            return newContent;
+          });
+          activeNote.readContent = newContent;
+        } else {
+          await app.vault.modify(file, newContent);
+        }
+        historyManager?.saveEdit({ path, modifiedContent: newContent, source: "propose_edit" });
+        await openFileIfRequested(app, file, decision);
         return { success: true, result: `Edit applied to ${path}` };
       }
 

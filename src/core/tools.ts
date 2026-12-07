@@ -178,6 +178,23 @@ const proposeEdit: ToolDefinition = {
   },
 };
 
+export const REWRITE_ACTIVE_NOTE_PROMPT = "\n\nWhen the user asks you to change the open note (including rewriting or translating it in place), call get_active_note, then call replace_active_note. Put only the revised note body in content. Keep its Markdown structure and leave the user request, commentary and translation labels out of the file. Report completion only after the tool succeeds. If the user only asks for an example or a translation in chat, reply in chat.";
+
+export const replaceActiveNoteTool: ToolDefinition = {
+  type: "function",
+  function: {
+    name: "replace_active_note",
+    description: "Save a rewrite of the open note read by get_active_note this turn. Use for in-place edits or translations. The plugin remembers the file.",
+    parameters: {
+      type: "object",
+      properties: {
+        content: { type: "string", description: "Only the complete new file contents. Preserve Markdown formatting and unaffected text." },
+      },
+      required: ["content"],
+    },
+  },
+};
+
 const deleteNote: ToolDefinition = {
   type: "function",
   function: {
@@ -287,6 +304,7 @@ export function getVaultTools(mode: VaultToolMode): ToolDefinition[] {
 
 /** External MCP and skill tools have independent permissions. */
 export function isVaultToolAllowed(name: string, mode: VaultToolMode): boolean {
+  if (name === "replace_active_note") return mode === "all" || mode === "noSearch";
   if (!allVaultTools.some(tool => tool.function.name === name)) return true;
   if (mode === "none") return false;
   if (mode === "noSearch") return !searchToolNames.has(name);
