@@ -1,3 +1,4 @@
+import { configureMcpClientInfo } from "obsidian-llm-hub-common/mcp";
 import { setMcpApprovalHandler, sameMcpConnection } from "./core/mcpApproval";
 import { McpApprovalModal } from "./ui/components/McpApprovalModal";
 import { Plugin, WorkspaceLeaf, MarkdownView, Notice, Modal, TFile, type Editor, type EventRef } from "obsidian";
@@ -97,6 +98,7 @@ export class LocalLlmHubPlugin extends Plugin {
     configureClassPrefix("llm-hub");
     configureStoragePrefix("local-llm-hub");
     configureAgentPluginBase(".local-llm-hub");
+    configureMcpClientInfo({ name: this.manifest.id, version: this.manifest.version });
     configureLocalWorkflowHost(this);
 
     let approvalModal: McpApprovalModal | undefined;

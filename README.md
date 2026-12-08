@@ -302,7 +302,7 @@ Portable Agent Plugin MCP servers are managed from **Settings → Agent plugins*
 
 **Tool approval:** Calls require approval by default. The dialog shows the server, tool, and arguments and offers **Allow once**, **Always allow this tool**, and **Deny**. Closing it denies the call. Enable **Always approve** in a server’s settings to skip all confirmations, or remove a tool from its allowed list and save to require approval again. Servers not saved in MCP settings only support one-time approval.
 
-Workflow `command` nodes accept `confirm: "false"` to skip MCP approval, including automatic execution. Set `vaultTools: "readOnly"` to limit built-in Vault tools to search and reading; the default remains `noSearch`. These options are available in the node editor. Local LLM Hub calls MCP through command nodes and has no standalone `mcp` node.
+Workflow `command` and `mcp` nodes accept `confirm: "false"` to skip MCP approval, including automatic execution. Set `vaultTools: "readOnly"` to limit built-in Vault tools to search and reading; the default remains `noSearch`. These options are available in the node editor. Set `saveImageTo: photo` on the HTTP `mcp` node and `attachments: photo` on the next `command` node to send the returned images to a vision model. Use `saveTo` for the returned text. To save files directly to the vault, set `saveFileTo: files` on the MCP node, followed by a `file-save` node with `source: files` and `path: Exports/`. This also reads resource links through the same MCP server.
 
 ![MCP & Encryption Settings](docs/images/setting_mcp_server_and_encryption.png)
 

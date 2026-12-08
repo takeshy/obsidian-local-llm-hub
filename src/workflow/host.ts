@@ -1,4 +1,4 @@
-import { configureWorkflowHost, type WorkflowHost } from "obsidian-llm-hub-common/workflow";
+import { configureWorkflowHost, runWorkflowMcpNode, type WorkflowHost } from "obsidian-llm-hub-common/workflow";
 import type { LocalLlmHubPlugin } from "../plugin";
 import { SKILLS_FOLDER } from "../types";
 import { streamWorkflowChat } from "../core/workflowChat";
@@ -47,6 +47,7 @@ export function configureLocalWorkflowHost(plugin: LocalLlmHubPlugin): void {
     streamChat: (request) => streamWorkflowChat(plugin, request),
     runRagSyncNode: ({ node, context, app, abortSignal }) =>
       handleRagSyncNode(node, context, app, plugin, abortSignal),
+    runMcpNode: runWorkflowMcpNode,
     runCommandNode: ({ node, context, app, callbacks, traceId, abortSignal }) =>
       handleCommandNode(node, context, app, plugin, callbacks, traceId, abortSignal),
   };

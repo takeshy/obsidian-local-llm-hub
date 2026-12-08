@@ -287,7 +287,7 @@ AI による変更の自動追跡、差分表示、ワンクリック復元。
 
 **ツール実行の承認：** 初期状態では実行前にサーバー名・ツール名・実行引数を確認し、「今回だけ許可」「このツールを常に許可」「拒否」を選びます。画面を閉じた場合も拒否します。サーバー設定の「常に承認」をONにすると確認を省略します。許可リストからツールを削除して保存すると再び確認が必要になります。MCP設定に未登録のサーバーは今回だけの許可に対応します。
 
-ワークフローの `command` ノードは `confirm: "false"` で自動実行を含むMCP承認を省略できます。`vaultTools: "readOnly"` で組み込みVaultツールを検索・読み取りに制限できます。既定値は従来どおり `noSearch` です。どちらもノード編集画面で設定できます。ローカル版はcommandノードからMCPを呼び出す構成で、単独の `mcp` ノードはありません。
+ワークフローの `command`・`mcp` ノードは `confirm: "false"` で自動実行を含むMCP承認を省略できます。`vaultTools: "readOnly"` で組み込みVaultツールを検索・読み取りに制限できます。既定値は従来どおり `noSearch` です。どちらもノード編集画面で設定できます。HTTPの `mcp` ノードに `saveImageTo: photo`、次の `command` ノードに `attachments: photo` を指定すると、返された画像を画像対応モデルに渡せます。テキストは `saveTo` で受け取れます。 PDFや音声などをVaultに保存するには、`mcp` ノードに `saveFileTo: files`、次の `file-save` ノードに `source: files` と `path: Exports/` を指定します。リソースリンクは同じMCPサーバーから取得します。AIモデルの呼び出しはありません。
 
 ![MCP & 暗号化設定](docs/images/setting_mcp_server_and_encryption.png)
 

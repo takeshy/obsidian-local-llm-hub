@@ -25,6 +25,8 @@ Variable interpolation uses `{{name}}` inside string fields.
 
 The `command` node accepts `confirm: "false"` to skip MCP approval, including automatic execution. Otherwise each server's approval settings apply. `vaultTools` accepts `noSearch` (default), `all`, `readOnly`, or `none`. Read-only mode allows Vault search and reading without file changes; external MCP and skill tools have separate permissions. `enableTools: "false"` disables all tools for the node. These settings do not change the `note` node's own confirmation behavior.
 
+The HTTP `mcp` node calls `tool` at `url` with optional JSON `args` and `headers`. Use `saveTo` for returned text and `saveImageTo` for returned images. For example, set `saveImageTo: photo`, then set `attachments: photo` on a `command` node with a vision model and a fixed prompt. The command receives every image in the response in order. To create one note per image, request one image per loop iteration and pass the command's text output to a `note` node. To save files without calling a model, set `saveFileTo: files` on the MCP node and follow it with `file-save`, `source: files`, and `path: Exports/`. This writes inline audio/images, embedded text/binary resources, and linked resources to the chosen folder. A single file also accepts an explicit output path. Existing destination files are overwritten.
+
 ## Core nodes
 
 - `command`: sends `prompt` to the configured local or OpenAI-compatible chat model and stores the text response in `saveTo`. It can use `attachments` from `file-explorer` data. Use this for LLM reasoning, summaries, rewrites, extraction, and generated Markdown or HTML.
