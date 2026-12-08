@@ -57,6 +57,7 @@ export type SkillWorkflowExecutor = (workflowId: string, variablesJson?: string)
 export interface ToolExecutorOptions {
   app: App;
   onProposeEdit?: ProposeEditCallback;
+  namedNoteTurn?: { paths: string[]; readFiles: Set<TFile> };
   activeNoteTurn?: { file: TFile; readContent?: string };
   chatWriteApproval?: ChatWriteApproval;
   mcpManager?: McpManager;
@@ -98,6 +99,27 @@ async function openFileIfRequested(app: App, file: TFile, decision?: ProposeEdit
   }
 }
 
+// Comparison key only. Vault operations receive the original, indexed path.
+function searchablePath(path: string): string {
+  return path.replace(/%20/gi, " ").normalize("NFC").replace(/\s+/gu, "").toLowerCase();
+}
+
+// A small model can reinsert spaces even after seeing the exact title. Only repair
+// a path to a note explicitly named this turn, and only write after a full read.
+function namedNotePath(options: ToolExecutorOptions, requested: string, forWrite: boolean): string {
+  const turn = options.namedNoteTurn;
+  if (!turn?.paths.length || typeof requested !== "string" || turn.paths.includes(requested)) return requested;
+  const key = searchablePath(ensureMarkdownExtensionIfMissing(requested));
+  const matches = turn.paths.filter(path => searchablePath(path) === key);
+  if (matches.length !== 1) return requested;
+  const file = options.app.vault.getAbstractFileByPath(matches[0]);
+  if (!(file instanceof TFile) || (forWrite && !turn.readFiles.has(file))) return requested;
+  if (options.app.vault.getAbstractFileByPath(requested)) {
+    throw new Error(`"${requested}" and "${file.path}" are different existing paths. Use the exact path named in the request.`);
+  }
+  return file.path;
+}
+
 export async function executeToolCall(
   toolCall: ToolCall,
   options: ToolExecutorOptions,
@@ -131,7 +153,7 @@ export async function executeToolCall(
       }
 
       case "read_note": {
-        const path = args.path as string;
+        const path = namedNotePath(options, args.path as string, false);
         const startPage = args.startPage == null ? undefined : Number(args.startPage);
         const endPage = args.endPage == null ? undefined : Number(args.endPage);
         const startLine = args.startLine == null ? undefined : Number(args.startLine);
@@ -159,7 +181,14 @@ export async function executeToolCall(
         assertVaultToolPathAllowed(path, allowedFolders);
         const file = app.vault.getAbstractFileByPath(path);
         if (!(file instanceof TFile)) {
-          return { success: false, result: `File not found: ${path}` };
+          const canSuggest = options.vaultToolMode === undefined || options.vaultToolMode === "all" || options.vaultToolMode === "readOnly";
+          const requested = typeof path === "string" ? searchablePath(ensureMarkdownExtensionIfMissing(path)) : "";
+          const candidates = canSuggest && requested ? getVaultReadableFiles(app)
+            .filter(file => isFileAllowedForVaultTools(file, allowedFolders) &&
+              (searchablePath(file.path) === requested || searchablePath(file.name) === requested))
+            .slice(0, 5).map(file => file.path) : [];
+          const hint = candidates.length ? ` Matching paths: ${JSON.stringify(candidates)}.` : "";
+          return { success: false, result: `File not found: ${path}.${hint} Use the exact vault-relative path including its extension and literal spaces.` };
         }
         assertVaultToolFileAllowed(file, allowedFolders);
         const extension = file.extension.toLowerCase();
@@ -225,7 +254,8 @@ export async function executeToolCall(
           };
         }
         const content = await app.vault.cachedRead(file);
-        return { success: true, result: content };
+        if (options.namedNoteTurn?.paths.includes(file.path)) options.namedNoteTurn.readFiles.add(file);
+        return { success: true, result: path === args.path ? content : `Path: ${file.path}\n\n${content}` };
       }
 
       case "create_note": {
@@ -264,22 +294,20 @@ export async function executeToolCall(
           .filter((file) => isFileAllowedForVaultTools(file, allowedFolders));
         const results: { path: string; snippet: string }[] = [];
 
+        // Search paths first so a mention in a chat history cannot displace the note itself.
+        // Tolerate spacing differences during discovery, and always return the real path.
+        const titleQuery = searchablePath(query);
+        const pathMatches = files.filter(file => file.path.toLowerCase().includes(query)
+          || (titleQuery.length > 0 && searchablePath(file.path).includes(titleQuery)));
+        for (const file of pathMatches) {
+          if (results.length >= limit) break;
+          const snippet = isVaultTextFile(file) ? (await app.vault.cachedRead(file)).slice(0, 200) : "(PDF — call read_note for its contents)";
+          results.push({ path: file.path, snippet });
+        }
+        const foundByPath = new Set(pathMatches);
         for (const file of files) {
           if (results.length >= limit) break;
-          // PDFs are binary, so they can only be matched by filename here; the
-          // model reads their contents with read_note.
-          if (!isVaultTextFile(file)) {
-            if (file.path.toLowerCase().includes(query)) {
-              results.push({ path: file.path, snippet: "(PDF — call read_note for its contents)" });
-            }
-            continue;
-          }
-          // Check filename
-          if (file.path.toLowerCase().includes(query)) {
-            const content = await app.vault.cachedRead(file);
-            results.push({ path: file.path, snippet: content.slice(0, 200) });
-            continue;
-          }
+          if (foundByPath.has(file) || !isVaultTextFile(file)) continue;
           // Check content
           const content = await app.vault.cachedRead(file);
           const idx = content.toLowerCase().indexOf(query);
@@ -302,7 +330,7 @@ export async function executeToolCall(
       case "list_notes": {
         const folder = (args.folder as string) || "";
         if (folder) assertVaultToolPathAllowed(folder, allowedFolders);
-        const recursive = (args.recursive as string) === "true";
+        const recursive = args.recursive === true || args.recursive === "true";
         const files = getVaultReadableFiles(app)
           .filter((file) => isFileAllowedForVaultTools(file, allowedFolders))
           .filter(f => {
@@ -352,7 +380,7 @@ export async function executeToolCall(
       }
 
       case "update_note": {
-        const path = args.path as string;
+        const path = namedNotePath(options, args.path as string, true);
         assertVaultToolPathAllowed(path, allowedFolders);
         const content = args.content as string;
         const mode = (args.mode as string) || "replace";
@@ -429,7 +457,7 @@ export async function executeToolCall(
         if (toolCall.name === "replace_active_note" && activeNote?.readContent === undefined) {
           return { success: false, result: "Read the open note with get_active_note before replacing it." };
         }
-        const path = activeNote?.file.path ?? (args.path as string);
+        const path = activeNote?.file.path ?? namedNotePath(options, args.path as string, true);
         assertVaultToolPathAllowed(path, allowedFolders);
         const newContent = args.content;
         if (typeof newContent !== "string") return { success: false, result: "content must be the full revised text." };

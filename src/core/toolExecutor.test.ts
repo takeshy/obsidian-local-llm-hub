@@ -3,6 +3,7 @@ import { TFile, TFolder, type App } from "obsidian";
 import type { ToolCall } from "../types";
 import { executeToolCall } from "./toolExecutor";
 import { extractPdfTextWithOffsets } from "obsidian-llm-hub-common/vault";
+import { namedNotePaths } from "./vaultFileTypes";
 import { readNoteTool } from "./tools";
 
 vi.mock("obsidian-llm-hub-common/vault", async (importOriginal) => ({
@@ -143,6 +144,57 @@ function call(name: string, args: Record<string, unknown>): ToolCall {
 }
 
 describe("executeToolCall vault files", () => {
+  it("finds the literal Japanese title before content matches and reuses the returned path for edits", async () => {
+    const vault = new MockVault();
+    const title = "エージェントからの声 obsidianもどき";
+    const variant = "エージェントからの声 obsidian もどき";
+    vault.addFile("Notes/Chat.md", variant);
+    const note = vault.addFile(`Notes/${title}.md`, "Before");
+    vault.addFile(`Private/${title}.md`, "Private");
+    const options = { app: createApp(vault), vaultToolAllowedFolders: ["Notes"], onProposeEdit: vi.fn(async () => true) };
+    const request = `${title} を日本語に書き換えて`;
+    expect(namedNotePaths(options.app, request, ["Notes"])).toEqual([note.path]);
+    expect(namedNotePaths(options.app, request)).toContain(`Private/${title}.md`);
+    for (const query of [variant, variant.replace(/ /g, "%20")]) {
+      const found = await executeToolCall(call("search_notes", { query, limit: "1" }), options);
+      expect(found.result).toBe(`[${note.path}]\nBefore`);
+      const wrongPath = `Notes/${query}.md`;
+      const missing = await executeToolCall(call("read_note", { path: wrongPath }), options);
+      expect(missing.success).toBe(false);
+      expect(missing.result).toContain(JSON.stringify([note.path]));
+      const noSearch = await executeToolCall(call("read_note", { path: wrongPath }), { ...options, vaultToolMode: "noSearch" });
+      expect(noSearch.result).not.toContain("Matching paths");
+      expect((await executeToolCall(call("propose_edit", { path: wrongPath, content: "Wrong" }), options)).success).toBe(false);
+    }
+    const listed = await executeToolCall(call("list_notes", { recursive: true }), options);
+    expect(listed.result.split("\n")).toContain(note.path);
+    expect((await executeToolCall(call("read_note", { path: note.path }), options)).result).toBe("Before");
+    expect((await executeToolCall(call("propose_edit", { path: note.path, content: "翻訳" }), options)).success).toBe(true);
+    expect(await vault.cachedRead(note)).toBe("翻訳");
+    expect(options.onProposeEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it("repairs a mistyped path only for an explicitly named note, then edits the same file it read", async () => {
+    const vault = new MockVault();
+    const note = vault.addFile("エージェントからの声 obsidianもどき.md", "Before");
+    const path = "エージェントからの声 obsidian もどき.md";
+    const app = createApp(vault);
+    const paths = namedNotePaths(app, "エージェントからの声 obsidianもどき を日本語に書き換えて");
+    const options = { app, namedNoteTurn: { paths, readFiles: new Set<TFile>() }, onProposeEdit: vi.fn(async () => true) };
+    const edit = call("propose_edit", { path, content: "翻訳" });
+    expect((await executeToolCall(edit, options)).success).toBe(false);
+    expect((await executeToolCall(call("read_note", { path }), options)).result).toContain(note.path);
+    expect((await executeToolCall(edit, options)).success).toBe(true);
+    expect(options.onProposeEdit).toHaveBeenCalledWith(note.path, "Before", "翻訳");
+    expect(await vault.cachedRead(note)).toBe("翻訳");
+    vault.addFile(note.path, "Replacement");
+    expect((await executeToolCall(edit, options)).success).toBe(false);
+    const other = vault.addFile(path, "Separate note");
+    expect((await executeToolCall(call("read_note", { path: note.path }), options)).success).toBe(true);
+    expect((await executeToolCall(edit, options)).success).toBe(false);
+    expect(await vault.cachedRead(other)).toBe("Separate note");
+  });
+
   it("exposes text line ranges to the model", () => {
     expect(readNoteTool.function.parameters.properties).toMatchObject({
       startLine: { type: "integer" },

@@ -172,6 +172,8 @@ For large text files, `read_note` supports inclusive, 1-based `startLine` / `end
 
 Open the Vault menu next to the chat input to choose **All**, **No discovery**, **Read only**, or **Off**.
 
+In **All** or **Read only** mode, you can name a Markdown note directly in your request. For example, “Translate Project notes into Japanese” gives the model matching paths for the title “Project notes” within the allowed folders. Include the folder if several notes share a title.
+
 Turn on **Auto-approve note creation and edits** in that menu to skip write confirmations in chat. The initial target, **Any**, covers all locations allowed by the Vault tools. Select a file to limit approval to that file, or a folder to include its subfolders. The input shows the active target, and the selection carries over to the next chat. Deleting, moving, and renaming notes still require confirmation.
 
 Turn off **Open file after applying** in the Vault tools menu to keep your current note in view during AI edits. The edit confirmation dialog shares this setting. It defaults to on.

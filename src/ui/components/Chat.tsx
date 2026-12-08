@@ -42,7 +42,7 @@ import {
   type CommandVariableSources,
 } from "obsidian-llm-hub-common/chat";
 import { getVaultTools, readNoteTool, replaceActiveNoteTool, REWRITE_ACTIVE_NOTE_PROMPT, skillWorkflowTool, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
-import { isVaultTextFile } from "src/core/vaultFileTypes";
+import { isVaultTextFile, namedNotePaths } from "src/core/vaultFileTypes";
 import { EXECUTE_JAVASCRIPT_TOOL } from "src/core/sandboxExecutor";
 import { executeToolCall, type ToolExecutionResult } from "src/core/toolExecutor";
 import { GET_WORKFLOW_SPEC_TOOL, GET_WORKFLOW_SPEC_TOOL_NAME, handleGetWorkflowSpec } from "src/workflow/workflowSpec";
@@ -731,7 +731,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     const openFile = plugin.app.workspace.getActiveFile();
     const activeNoteTurn = openFile && isVaultTextFile(openFile) ? { file: openFile } : undefined;
 
-    await runChatTurn<{ startTime: number }>({
+    await runChatTurn<{ startTime: number; namedPaths: string[] }>({
       messages, setMessages, setIsLoading, setStreamingContent, setStreamingThinking,
       abortControllerRef, createStreamSession,
       describeError: buildErrorMessage,
@@ -761,7 +761,10 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         // Build LLM content including decoded text attachments
         const contextAttachments = llmConfig.framework === "ollama"
           ? attachments?.filter(file => file.type === "text") : attachments;
-        const llmContent = `${resolvedContent}${buildAttachmentContext(contextAttachments)}`.trim();
+        const canDiscoverNotes = (vaultToolMode === "all" || vaultToolMode === "readOnly") && llmConfig.framework !== "anythingllm";
+        const namedPaths = canDiscoverNotes ? namedNotePaths(plugin.app, content, plugin.settings.vaultToolAllowedFolders) : [];
+        const namedContext = namedPaths.length ? "\n\nVault paths matching titles in this request (JSON): " + JSON.stringify(namedPaths) : "";
+        const llmContent = `${resolvedContent}${namedContext}${buildAttachmentContext(contextAttachments)}`.trim();
 
         const userMessage: Message = {
           role: "user",
@@ -774,11 +777,12 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         return {
           userMessage,
           trace: { name: "chat-message", input: llmContent || displayContent },
-          context: { startTime: Date.now() },
+          context: { startTime: Date.now(), namedPaths },
         };
       },
 
-      run: async (turn, { startTime }) => {
+      run: async (turn, { startTime, namedPaths }) => {
+        const namedNoteTurn = { paths: namedPaths, readFiles: new Set<TFile>() };
         const { abortController, session, userMessage } = turn;
           // Build system prompt
           let systemPrompt = "You are a helpful AI assistant integrated with Obsidian.";
@@ -878,6 +882,10 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
           if (vaultToolMode !== "none" && !isAnythingLlm) {
             tools.push(EXECUTE_JAVASCRIPT_TOOL);
             systemPrompt += FILE_MENTION_TOOL_PROMPT;
+            if (namedPaths.length) {
+              systemPrompt += "\nFor a note named in the request, use the supplied matching Vault path in read_note. Copy spaces literally. If multiple paths could be the intended note, clarify before editing.";
+              if (vaultToolMode === "all") systemPrompt += " For a requested in-place rewrite, read the file, then submit its revised body with propose_edit using the same exact path.";
+            }
           }
 
           // Workflow spec lookup tool — enables the LLM to fetch authoritative
@@ -1058,6 +1066,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                   : await executeToolCall(tc, {
                   app: plugin.app,
                   activeNoteTurn,
+                  namedNoteTurn,
                   mcpManager: plugin.mcpManager,
                   vaultToolMode,
                   chatWriteApproval: plugin.settings.chatWriteApproval,

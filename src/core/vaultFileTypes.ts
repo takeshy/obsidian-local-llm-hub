@@ -1,4 +1,5 @@
 import { TFile, type App } from "obsidian";
+import { isFileAllowedForVaultTools } from "obsidian-llm-hub-common/core";
 
 const TEXT_VAULT_EXTENSIONS = new Set([
   "base",
@@ -46,4 +47,20 @@ export function hasExplicitExtension(filePath: string): boolean {
 
 export function ensureMarkdownExtensionIfMissing(filePath: string): string {
   return hasExplicitExtension(filePath) ? filePath : `${filePath}.md`;
+}
+
+// Match a title that the user actually typed. Pass paths as data in the user
+// message, while leaving Vault access and all mutations to the regular tools.
+export function namedNotePaths(app: App, request: string, allowedFolders?: string[]): string[] {
+  if (!request.trim()) return [];
+  const paths: string[] = [];
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (!file.basename || !request.includes(file.basename) || !isFileAllowedForVaultTools(file, allowedFolders)) continue;
+    // Avoid interpreting short names embedded in unrelated words as references.
+    const title = file.basename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!new RegExp(`(?:^|[^\\p{L}\\p{N}_])${title}(?=$|[^\\p{L}\\p{N}_]|[をはにがの])`, "u").test(request)) continue;
+    paths.push(file.path);
+    if (paths.length > 5) return [];
+  }
+  return paths;
 }

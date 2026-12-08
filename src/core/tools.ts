@@ -74,7 +74,7 @@ const listNotes: ToolDefinition = {
   type: "function",
   function: {
     name: "list_notes",
-    description: "List readable vault files (text files and PDFs) in a folder. Returns file paths.",
+    description: "List readable vault files (text files and PDFs) in a folder. Copy returned paths exactly into read_note, including literal spaces.",
     parameters: {
       type: "object",
       properties: {
@@ -184,7 +184,7 @@ export const replaceActiveNoteTool: ToolDefinition = {
   type: "function",
   function: {
     name: "replace_active_note",
-    description: "Save a rewrite of the open note read by get_active_note this turn. Use for in-place edits or translations. The plugin remembers the file.",
+    description: "Save a rewrite of the open note read by get_active_note this turn. Use for in-place edits or translations of the open note. For a different note named in the request, use read_note and propose_edit with its path.",
     parameters: {
       type: "object",
       properties: {
