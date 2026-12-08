@@ -636,6 +636,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
             onModeChange={onVaultToolModeChange}
             writeApproval={writesAvailable ? {
               ...chatWriteApproval,
+              app,
               onToggle: enabled => onWriteApprovalChange({ ...chatWriteApproval, enabled }),
               onChooseTarget: () => chooseWriteApprovalTarget(app, writeTargetFolders,
                 target => onWriteApprovalChange({ ...chatWriteApproval, target })),

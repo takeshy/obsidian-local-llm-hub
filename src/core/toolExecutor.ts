@@ -11,6 +11,8 @@ import { workflowHost } from "obsidian-llm-hub-common/workflow";
 import {
   extractPdfTextWithOffsets,
   formatExtractedPdfText,
+  getOpenFileAfterApplyPreference,
+  openSavedNote,
   readPdfAttachment,
   MAX_NATIVE_PDF_BYTES,
   readNote,
@@ -65,6 +67,16 @@ export interface ToolExecutorOptions {
   vaultToolMode?: import("../types").VaultToolMode;
 }
 
+async function confirmNoteWrite(
+  options: ToolExecutorOptions, ...proposal: Parameters<ProposeEditCallback>
+): Promise<ProposeEditDecision> {
+  if (!options.onProposeEdit) return true;
+  if (autoApprovesNoteWrite(proposal[0], options.chatWriteApproval)) {
+    return { accepted: true, openFile: getOpenFileAfterApplyPreference(options.app) };
+  }
+  return options.onProposeEdit(...proposal);
+}
+
 function rejectedEditResult(decision: ProposeEditDecision): ToolExecutionResult | null {
   const accepted = typeof decision === "boolean" ? decision : decision.accepted;
   if (accepted) return null;
@@ -82,7 +94,7 @@ function rejectedEditResult(decision: ProposeEditDecision): ToolExecutionResult 
 
 async function openFileIfRequested(app: App, file: TFile, decision?: ProposeEditDecision): Promise<void> {
   if (typeof decision !== "boolean" && decision?.openFile) {
-    await app.workspace.getLeaf().openFile(file);
+    await openSavedNote(app, file);
   }
 }
 
@@ -229,12 +241,9 @@ export async function executeToolCall(
         if (app.vault.getAbstractFileByPath(path) || await existsOnDisk(path)) {
           return { success: false, result: `File already exists: ${path}` };
         }
-        let decision: ProposeEditDecision | undefined;
-        if (options.onProposeEdit && !autoApprovesNoteWrite(path, options.chatWriteApproval)) {
-          decision = await options.onProposeEdit(path, "", content, { mode: "create" });
-          const rejection = rejectedEditResult(decision);
-          if (rejection) return rejection;
-        }
+        const decision = await confirmNoteWrite(options, path, "", content, { mode: "create" });
+        const rejection = rejectedEditResult(decision);
+        if (rejection) return rejection;
         // Ensure parent folder exists
         const parentPath = path.substring(0, path.lastIndexOf("/"));
         if (parentPath && !app.vault.getAbstractFileByPath(parentPath) && !await existsOnDisk(parentPath)) {
@@ -362,12 +371,9 @@ export async function executeToolCall(
           newContent = content;
         }
 
-        let decision: ProposeEditDecision | undefined;
-        if (options.onProposeEdit && !autoApprovesNoteWrite(file.path, options.chatWriteApproval)) {
-          decision = await options.onProposeEdit(path, existing, newContent);
-          const rejection = rejectedEditResult(decision);
-          if (rejection) return rejection;
-        }
+        const decision = await confirmNoteWrite(options, path, existing, newContent);
+        const rejection = rejectedEditResult(decision);
+        if (rejection) return rejection;
 
         const historyManager = getEditHistoryManager();
         if (historyManager) {
@@ -441,12 +447,9 @@ export async function executeToolCall(
           return { success: false, result: changedMessage };
         }
 
-        let decision: ProposeEditDecision | undefined;
-        if (options.onProposeEdit && !autoApprovesNoteWrite(file.path, options.chatWriteApproval)) {
-          decision = await options.onProposeEdit(path, oldContent, newContent);
-          const rejection = rejectedEditResult(decision);
-          if (rejection) return rejection;
-        }
+        const decision = await confirmNoteWrite(options, path, oldContent, newContent);
+        const rejection = rejectedEditResult(decision);
+        if (rejection) return rejection;
 
         const historyManager = getEditHistoryManager();
         if (historyManager) await historyManager.ensureSnapshot(path);

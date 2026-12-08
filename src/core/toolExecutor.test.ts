@@ -89,8 +89,8 @@ class MockVault {
     return new TextEncoder().encode(this.contents.get(file.path) ?? "").buffer;
   }
 
-  async create(path: string, content: string): Promise<void> {
-    this.addFile(path, content);
+  async create(path: string, content: string): Promise<TFile> {
+    return this.addFile(path, content);
   }
 
   async createFolder(path: string): Promise<void> {
@@ -124,10 +124,12 @@ class MockVault {
   }
 }
 
-function createApp(vault: MockVault): App {
+function createApp(vault: MockVault, openFile = vi.fn(), openAfterApply?: string): App {
   return {
     vault,
+    loadLocalStorage: () => openAfterApply,
     workspace: {
+      getLeaf: () => ({ openFile }),
       getActiveFile: () => null,
     },
     fileManager: {
@@ -341,6 +343,25 @@ describe("executeToolCall vault files", () => {
 
     expect(result.cancelled).toBe(true);
     expect(await vault.cachedRead(file)).toBe("before");
+  });
+
+  it.each(["true", "false"])("respects open-file preference %s for automatically approved notes", async preference => {
+    const vault = new MockVault();
+    const openFile = vi.fn();
+    const options = {
+      app: createApp(vault, openFile, preference), onProposeEdit: vi.fn(),
+      chatWriteApproval: { enabled: true, target: "Notes/" },
+    };
+    const path = "Notes/Entry.md";
+    for (const name of ["create_note", "update_note", "propose_edit"]) {
+      const result = await executeToolCall(call(name, { path, content: name }), options);
+      expect(result.success).toBe(true);
+      expect(await vault.cachedRead(vault.getAbstractFileByPath(path) as TFile)).toBe(name);
+      expect(openFile).toHaveBeenCalledTimes(preference === "true" ? 1 : 0);
+      if (preference === "true") expect(openFile).toHaveBeenCalledWith(vault.getAbstractFileByPath(path));
+      openFile.mockClear();
+    }
+    expect(options.onProposeEdit).not.toHaveBeenCalled();
   });
 
   it("auto-approves creation and edits with Any, within the allowed Vault scope", async () => {
