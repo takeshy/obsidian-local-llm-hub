@@ -15,10 +15,10 @@ describe("command node permissions", () => {
       if (round++ === 0) yield { type: "tool_call", toolCall: { id: "1", name: "mcp__anki__addCard", args: {} } };
       yield { type: "done" };
     });
-    const callTool = vi.fn(async () => "OK");
+    const callTool = vi.fn(async () => ({ result: "OK" }));
     const plugin = {
       settings: { llmConfig: {}, systemPrompt: "", vaultToolAllowedFolders: [] },
-      mcpManager: { getAllTools: () => [], hasTool: (name: string) => name.startsWith("mcp__"), callTool },
+      mcpManager: { getAllTools: () => [], hasTool: (name: string) => name.startsWith("mcp__"), callToolWithAttachments: callTool },
     } as unknown as LocalLlmHubPlugin;
     await handleCommandNode({ id: "test", type: "command", canvasNodeId: "test", properties: {
       prompt: "Add a card", vaultTools: "readOnly", ...(confirm ? { confirm } : {}),

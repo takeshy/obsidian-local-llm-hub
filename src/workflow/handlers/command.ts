@@ -144,6 +144,7 @@ export async function handleCommandNode(
         timestamp: Date.now(),
         toolCallId: tc.id,
         toolName: tc.name,
+        attachments: result.attachments,
       };
       conversationMessages.push(toolResultMsg);
     }

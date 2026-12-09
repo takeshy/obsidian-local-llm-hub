@@ -7,6 +7,7 @@ import { t } from "src/i18n";
 
 interface MessageListProps {
   messages: Message[];
+  streamingMcpImages?: Message["mcpImages"];
   streamingContent: string;
   streamingThinking: string;
   isLoading: boolean;
@@ -26,6 +27,7 @@ const MessageList = forwardRef<HTMLDivElement, MessageListProps>((props, ref) =>
     classPrefix="llm-hub"
     containerRef={ref}
     messages={props.messages}
+    streamingMcpImages={props.streamingMcpImages}
     streamingContent={props.streamingContent}
     streamingThinking={props.streamingThinking}
     isLoading={props.isLoading}

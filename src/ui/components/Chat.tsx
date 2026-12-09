@@ -169,6 +169,8 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const {
     isLoading,
     setIsLoading,
+    streamingMcpImages,
+    setStreamingMcpImages,
     streamingContent,
     setStreamingContent,
     streamingThinking,
@@ -229,7 +231,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, streamingContent, streamingThinking]);
+  }, [messages, streamingMcpImages, streamingContent, streamingThinking]);
 
   // Listen for settings updates
   useEffect(() => {
@@ -732,7 +734,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     const activeNoteTurn = openFile && isVaultTextFile(openFile) ? { file: openFile } : undefined;
 
     await runChatTurn<{ startTime: number; namedPaths: string[] }>({
-      messages, setMessages, setIsLoading, setStreamingContent, setStreamingThinking,
+      messages, setMessages, setIsLoading, setStreamingContent, setStreamingThinking, setStreamingMcpImages,
       abortControllerRef, createStreamSession,
       describeError: buildErrorMessage,
     }, {
@@ -1099,6 +1101,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                       { vaultToolAllowedFolders: plugin.settings.vaultToolAllowedFolders }))
                     : undefined,
                 });
+              if (plugin.mcpManager.hasTool(tc.name)) turn.addMcpImages(result.attachments);
               const toolResultMsg: Message = {
                 role: "tool",
                 content: result.result,
@@ -1120,7 +1123,10 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                   }
                 }
               }
-              allToolResults.push({ toolCallId: tc.id, result: parsedResult, attachments: result.attachments });
+              // Keep tool images in the live request only; saved history retains the text.
+              const historyAttachments = result.attachments?.filter(a => a.type !== "image");
+              allToolResults.push({ toolCallId: tc.id, result: parsedResult,
+                ...(historyAttachments?.length ? { attachments: historyAttachments } : {}) });
               if (result.cancelled) {
                 stopped = true;
                 break;
@@ -1220,6 +1226,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
       <MessageList
         ref={messagesEndRef}
         messages={messages}
+        streamingMcpImages={streamingMcpImages}
         streamingContent={streamingContent}
         streamingThinking={streamingThinking}
         isLoading={isLoading}

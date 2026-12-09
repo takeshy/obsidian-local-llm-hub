@@ -1,3 +1,5 @@
+import { mcpChatOutput } from "obsidian-llm-hub-common/mcp";
+import type { McpAppContent } from "obsidian-llm-hub-common/chat";
 import { spawn } from "child_process";
 import * as path from "path";
 import type { McpFraming, ToolDefinition } from "../types";
@@ -62,7 +64,7 @@ interface McpToolInfo {
 
 // MCP tools/call result
 interface McpCallResult {
-  content: Array<{ type: string; text?: string }>;
+  content: McpAppContent[];
   isError?: boolean;
 }
 
@@ -211,20 +213,14 @@ export class McpClient {
     name: string,
     args: Record<string, unknown>,
   ): Promise<string> {
-    const result = (await this.sendRequest("tools/call", {
-      name,
-      arguments: args,
-    })) as McpCallResult;
+    return (await this.callToolWithAttachments(name, args)).result;
+  }
 
-    const textParts = result.content
-      .filter((c) => c.type === "text" && c.text)
-      .map((c) => c.text!);
-
-    const text = textParts.join("\n");
-    if (result.isError) {
-      throw new Error(text || "MCP tool call failed");
-    }
-    return text;
+  async callToolWithAttachments(name: string, args: Record<string, unknown>) {
+    const response = await this.sendRequest("tools/call", { name, arguments: args }) as McpCallResult;
+    const output = mcpChatOutput(response.content);
+    if (response.isError) throw new Error(output.result || "MCP tool call failed");
+    return output;
   }
 
   private async initialize(): Promise<void> {

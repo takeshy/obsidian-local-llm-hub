@@ -574,8 +574,8 @@ export async function executeToolCall(
         // Try MCP tools
         if (options.mcpManager?.hasTool(toolCall.name)) {
           try {
-            const result = await options.mcpManager.callTool(toolCall.name, args, options.skipMcpApproval);
-            return { success: true, result };
+            const output = await options.mcpManager.callToolWithAttachments(toolCall.name, args, options.skipMcpApproval);
+            return { success: true, ...output };
           } catch (err) {
             console.error("[MCP tool error]", toolCall.name, err);
             return { success: false, result: `MCP error: ${err instanceof Error ? err.message : String(err)}` };

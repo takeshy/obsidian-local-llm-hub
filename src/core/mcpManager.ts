@@ -138,13 +138,23 @@ export class McpManager {
   }
 
   async callTool(name: string, args: Record<string, unknown>, skipApproval = false): Promise<string> {
+    const { client, originalName } = await this.approvedTool(name, args, skipApproval);
+    return client.callTool(originalName, args);
+  }
+
+  async callToolWithAttachments(name: string, args: Record<string, unknown>, skipApproval = false) {
+    const { client, originalName } = await this.approvedTool(name, args, skipApproval);
+    return client.callToolWithAttachments(originalName, args);
+  }
+
+  private async approvedTool(name: string, args: Record<string, unknown>, skipApproval: boolean) {
     const resolved = this.resolveNamespacedTool(name);
     if (!resolved) throw new Error(`MCP tool not found: ${name}`);
     if (!skipApproval) await requireMcpApproval(resolved.config, resolved.originalName, args);
     if (this.clients.get(asLocalMcpServer(resolved.config).id) !== resolved.client || !resolved.client.ready) {
       throw new Error("MCP server connection changed during approval");
     }
-    return resolved.client.callTool(resolved.originalName, args);
+    return resolved;
   }
 
   hasTool(name: string): boolean {
