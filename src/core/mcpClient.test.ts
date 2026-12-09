@@ -58,6 +58,14 @@ describe("McpClient", () => {
     }
   });
 
+  it("returns structured-only stdio tool results to local chat", async () => {
+    const client = new McpClient("node", []);
+    const structuredContent = { count: 0, rows: [] };
+    const sendRequest = vi.fn().mockResolvedValue({ content: [], structuredContent });
+    (client as unknown as { sendRequest: typeof sendRequest }).sendRequest = sendRequest;
+    expect(await client.callTool("search", {})).toBe(JSON.stringify(structuredContent));
+  });
+
   it("sends tool input in the MCP arguments field", async () => {
     const client = new McpClient("node", []);
     const sendRequest = vi.fn().mockResolvedValue({

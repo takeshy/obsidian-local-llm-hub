@@ -1,5 +1,5 @@
 import { mcpChatOutput } from "obsidian-llm-hub-common/mcp";
-import type { McpAppContent } from "obsidian-llm-hub-common/chat";
+import type { McpAppResult } from "obsidian-llm-hub-common/chat";
 import { spawn } from "child_process";
 import * as path from "path";
 import type { McpFraming, ToolDefinition } from "../types";
@@ -60,12 +60,6 @@ interface McpToolInfo {
     properties?: Record<string, unknown>;
     required?: string[];
   };
-}
-
-// MCP tools/call result
-interface McpCallResult {
-  content: McpAppContent[];
-  isError?: boolean;
 }
 
 interface McpDiscoverResult {
@@ -217,8 +211,8 @@ export class McpClient {
   }
 
   async callToolWithAttachments(name: string, args: Record<string, unknown>) {
-    const response = await this.sendRequest("tools/call", { name, arguments: args }) as McpCallResult;
-    const output = mcpChatOutput(response.content);
+    const response = await this.sendRequest("tools/call", { name, arguments: args }) as McpAppResult;
+    const output = mcpChatOutput(response.content ?? [], response.structuredContent);
     if (response.isError) throw new Error(output.result || "MCP tool call failed");
     return output;
   }
