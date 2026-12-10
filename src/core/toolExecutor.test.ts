@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { TFile, TFolder, type App } from "obsidian";
 import type { ToolCall } from "../types";
 import { executeToolCall } from "./toolExecutor";
-import { extractPdfTextWithOffsets } from "obsidian-llm-hub-common/vault";
+import { extractPdfTextWithOffsets, findPdfSection } from "obsidian-llm-hub-common/vault";
 import { namedNotePaths } from "./vaultFileTypes";
 import { readNoteTool } from "./tools";
 
 vi.mock("obsidian-llm-hub-common/vault", async (importOriginal) => ({
   ...(await importOriginal<typeof import("obsidian-llm-hub-common/vault")>()),
+  findPdfSection: vi.fn(),
   extractPdfTextWithOffsets: vi.fn(async () => ({ text: "Extracted PDF text", numPages: 1, pageOffsets: [0] })),
 }));
 
@@ -651,6 +652,22 @@ describe("executeToolCall vault files", () => {
     });
 
     expect(result).toEqual({ success: true, result: "Extracted PDF text" });
+  });
+
+  it("reads a bookmarked section of the open PDF without treating the binary as text", async () => {
+    const vault = new MockVault();
+    const file = vault.addFile("Docs/book.pdf", "%PDF");
+    const app = createApp(vault);
+    vi.spyOn(app.workspace, "getActiveFile").mockReturnValue(file);
+    const cachedRead = vi.spyOn(vault, "cachedRead");
+    const active = await executeToolCall(call("get_active_note", {}), { app });
+    expect(active.result).toContain(file.path);
+    expect(cachedRead).not.toHaveBeenCalled();
+    vi.mocked(findPdfSection).mockResolvedValueOnce({ startPage: 23, endPage: 36 });
+    vi.mocked(extractPdfTextWithOffsets).mockResolvedValueOnce({ text: "Introduction", numPages: 40, pageOffsets: [0] });
+    const read = await executeToolCall(call("read_note", { path: file.path, section: "Introduction" }), { app });
+    expect(read.result).toContain("PDF pages 23-36");
+    expect(extractPdfTextWithOffsets).toHaveBeenLastCalledWith(app, file.path, 23, 36);
   });
 
   it("passes the selected page range to PDF text extraction", async () => {

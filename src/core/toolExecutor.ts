@@ -14,6 +14,7 @@ import {
   getOpenFileAfterApplyPreference,
   openSavedNote,
   readPdfAttachment,
+  findPdfSection,
   MAX_NATIVE_PDF_BYTES,
   readNote,
 } from "obsidian-llm-hub-common/vault";
@@ -154,8 +155,8 @@ export async function executeToolCall(
 
       case "read_note": {
         const path = namedNotePath(options, args.path as string, false);
-        const startPage = args.startPage == null ? undefined : Number(args.startPage);
-        const endPage = args.endPage == null ? undefined : Number(args.endPage);
+        let startPage = args.startPage == null ? undefined : Number(args.startPage);
+        let endPage = args.endPage == null ? undefined : Number(args.endPage);
         const startLine = args.startLine == null ? undefined : Number(args.startLine);
         const endLine = args.endLine == null ? undefined : Number(args.endLine);
         const hasLineRange = startLine !== undefined || endLine !== undefined;
@@ -198,13 +199,20 @@ export async function executeToolCall(
             result: `"${file.path}" is not a readable note (unsupported file type "${extension || "none"}").`,
           };
         }
+        if (args.section != null) {
+          if (extension !== "pdf" || typeof args.section !== "string" || !args.section.trim() || hasLineRange || hasPageRange) {
+            return { success: false, result: "Specify a PDF bookmark title without page or line ranges." };
+          }
+          ({ startPage, endPage } = await findPdfSection(app, file, args.section));
+        }
         if (extension === "pdf") {
+          const selectedPages = startPage !== undefined || endPage !== undefined;
           if (hasLineRange) {
             return { success: false, result: "Line ranges are supported for text files only. Use startPage and endPage for PDFs." };
           }
           // Oversized PDFs use their text layer instead of creating an
           // over-limit request or a very large temporary base64 string.
-          if (options.pdfInputMode === "native" && (hasPageRange || (file.stat?.size ?? 0) <= MAX_NATIVE_PDF_BYTES)) {
+          if (options.pdfInputMode === "native" && (selectedPages || (file.stat?.size ?? 0) <= MAX_NATIVE_PDF_BYTES)) {
             let attached: Awaited<ReturnType<typeof readPdfAttachment>>;
             try {
               attached = await readPdfAttachment(app, file, startPage, endPage);
@@ -226,7 +234,7 @@ export async function executeToolCall(
               result: "The PDF has no extractable text. Enable native PDF input with a PDF-capable local server and model to read scanned pages, images, charts, or diagrams.",
             };
           }
-          const pageRange = hasPageRange
+          const pageRange = selectedPages
             ? `PDF pages ${startPage ?? 1}-${Math.min(endPage ?? extracted.numPages, extracted.numPages)}\n\n`
             : "";
           return { success: true, result: pageRange + formatExtractedPdfText(extracted) };
@@ -371,6 +379,9 @@ export async function executeToolCall(
           return { success: true, result: "No vault file is currently open." };
         }
         assertVaultToolFileAllowed(activeFile, allowedFolders);
+        if (activeFile.extension.toLowerCase() === "pdf") {
+          return { success: true, result: `Open PDF: ${activeFile.path}. Use read_note with this path and the requested startPage/endPage or section title.` };
+        }
         const content = await app.vault.cachedRead(activeFile);
         if (options.activeNoteTurn) options.activeNoteTurn.readContent = content;
         return {

@@ -23,13 +23,14 @@ export const readNoteTool: ToolDefinition = {
   type: "function",
   function: {
     name: "read_note",
-    description: "Read a supported vault file by its path. For large text files, use startLine and endLine to read only the relevant lines and reduce token usage; the response includes the selected range and total line count. Omit both to read the full text. PDFs are attached for PDF-capable models or have their text extracted as a fallback; select PDF pages with startPage and endPage. Do not mix line and page ranges.",
+    description: "Read a supported vault file by its path. For large text files, use startLine and endLine to read only the relevant lines and reduce token usage; the response includes the selected range and total line count. Omit both to read the full text. PDFs are attached for PDF-capable models or have their text extracted as a fallback; select pages with startPage and endPage (set both for one page), or use section for a PDF bookmark title. Do not mix line and page ranges.",
     parameters: {
       type: "object",
       properties: {
         path: { type: "string", description: "File path relative to vault root (e.g. 'folder/note.md', 'folder/board.canvas', or 'folder/document.pdf')" },
         startLine: { type: "integer", description: "For text files, the 1-based first line to read (inclusive). Defaults to line 1." },
         endLine: { type: "integer", description: "For text files, the 1-based last line to read (inclusive). Defaults to the final line." },
+        section: { type: "string", description: "PDF bookmark title, e.g. Introduction. Includes subsections. On shared pages, use only content under the requested heading. Omit page and line ranges." },
         startPage: { type: "integer", description: "For PDFs, the 1-based first page to read (inclusive). Defaults to page 1." },
         endPage: { type: "integer", description: "For PDFs, the 1-based last page to read (inclusive). Defaults to the final page." },
       },
@@ -105,7 +106,7 @@ const getActiveNote: ToolDefinition = {
   type: "function",
   function: {
     name: "get_active_note",
-    description: "Get information about the currently active (open) vault file, including its path and content.",
+    description: "Get information about the currently active (open) vault file, including its path and text content. For a request about a page or section of the open PDF, use this tool to get its path, then use read_note.",
     parameters: {
       type: "object",
       properties: {},

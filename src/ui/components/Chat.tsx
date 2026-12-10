@@ -42,7 +42,7 @@ import {
   type CommandVariableSources,
 } from "obsidian-llm-hub-common/chat";
 import { getVaultTools, readNoteTool, replaceActiveNoteTool, REWRITE_ACTIVE_NOTE_PROMPT, skillWorkflowTool, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
-import { isVaultTextFile, namedNotePaths } from "src/core/vaultFileTypes";
+import { isVaultReadableFile, isVaultTextFile, namedNotePaths } from "src/core/vaultFileTypes";
 import { EXECUTE_JAVASCRIPT_TOOL } from "src/core/sandboxExecutor";
 import { executeToolCall, type ToolExecutionResult } from "src/core/toolExecutor";
 import { GET_WORKFLOW_SPEC_TOOL, GET_WORKFLOW_SPEC_TOOL_NAME, handleGetWorkflowSpec } from "src/workflow/workflowSpec";
@@ -731,7 +731,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     // way the turn ended.
     const temporaryAgentPluginServerIds: string[] = [];
     const openFile = plugin.app.workspace.getActiveFile();
-    const activeNoteTurn = openFile && isVaultTextFile(openFile) ? { file: openFile } : undefined;
+    const activeNoteTurn = openFile && isVaultReadableFile(openFile) ? { file: openFile } : undefined;
 
     await runChatTurn<{ startTime: number; namedPaths: string[] }>({
       messages, setMessages, setIsLoading, setStreamingContent, setStreamingThinking, setStreamingMcpImages,
@@ -826,6 +826,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
 
           if (vaultToolMode === "noSearch") {
             systemPrompt += buildNoDiscoverySystemPrompt({
+              activeNoteTool: "get_active_note",
               ragRequested: Boolean(selectedRagSetting),
               hasRagContext,
             });
@@ -853,7 +854,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
             new Notice(t("chat.anythingLlmToolsNotSupported"));
           }
           const tools = [...vaultTools, ...mcpTools];
-          if (activeNoteTurn && vaultTools.some(tool => tool.function.name === "propose_edit")) {
+          if (activeNoteTurn && isVaultTextFile(activeNoteTurn.file) && vaultTools.some(tool => tool.function.name === "propose_edit")) {
             tools.push(replaceActiveNoteTool);
             systemPrompt += REWRITE_ACTIVE_NOTE_PROMPT;
           }

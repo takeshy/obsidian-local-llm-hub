@@ -1,5 +1,5 @@
 import { App, TFile } from "obsidian";
-import { PDFDocument } from "pdf-lib";
+import { slicePdfPages } from "obsidian-llm-hub-common/vault";
 
 interface NodeFsReader {
   promises: { readFile: (p: string) => Promise<Uint8Array> };
@@ -38,16 +38,6 @@ export async function extractPdfPages(
     pdfBytes = new Uint8Array(buffer);
   }
 
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
-  const chunkDoc = await PDFDocument.create();
-  const indices = Array.from(
-    { length: pageRange.endPage - pageRange.startPage + 1 },
-    (_, i) => pageRange.startPage - 1 + i,
-  ).filter(i => i < pdfDoc.getPageCount());
-  const pages = await chunkDoc.copyPages(pdfDoc, indices);
-  for (const page of pages) chunkDoc.addPage(page);
-  const extractedBytes = await chunkDoc.save();
-  const output = new Uint8Array(extractedBytes.byteLength);
-  output.set(extractedBytes);
-  return output.buffer;
+  const { bytes } = await slicePdfPages(pdfBytes, pageRange.startPage, pageRange.endPage);
+  return Uint8Array.from(bytes).buffer;
 }
