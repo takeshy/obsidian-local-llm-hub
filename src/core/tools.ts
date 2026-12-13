@@ -1,5 +1,7 @@
 import { toOpenAiTool } from "obsidian-llm-hub-common/core";
-import { createSkillWorkflowTool } from "obsidian-llm-hub-common/skills";
+import type { App } from "obsidian";
+import type { LoadedSkill } from "obsidian-llm-hub-common/skills";
+import { createSkillToolset } from "obsidian-llm-hub-common/workflow";
 import type { ToolDefinition, VaultToolMode } from "../types";
 
 const readTimeline: ToolDefinition = {
@@ -274,10 +276,11 @@ const bulkRenameNotes: ToolDefinition = {
 
 export { SKILL_WORKFLOW_TOOL_NAME } from "obsidian-llm-hub-common/skills";
 
-// The schema lives in the shared library; this host has no `[READ_SKILL: ...]`
-// marker handler, so the model is pointed at read_note alone. Local models are
-// told about tools in the OpenAI wire shape, hence the wrap.
-export const skillWorkflowTool: ToolDefinition = toOpenAiTool(createSkillWorkflowTool({ readSkillMarker: false }));
+/** Local models expect OpenAI function declarations but share the skill dispatcher. */
+export function createLocalSkillToolset(app: App, skills: LoadedSkill[], vaultToolAllowedFolders: string[] | undefined) {
+  const set = createSkillToolset(app, skills, { readSkillMarker: false, vaultToolAllowedFolders });
+  return { ...set, tools: set.tools.map(toOpenAiTool) };
+}
 
 // Search tools (excluded in "noSearch" mode)
 const searchToolNames = new Set(["search_notes", "list_notes"]);

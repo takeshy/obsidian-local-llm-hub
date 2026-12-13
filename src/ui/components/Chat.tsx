@@ -41,7 +41,7 @@ import {
   type ChatStorageHost,
   type CommandVariableSources,
 } from "obsidian-llm-hub-common/chat";
-import { getVaultTools, readNoteTool, replaceActiveNoteTool, REWRITE_ACTIVE_NOTE_PROMPT, skillWorkflowTool, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
+import { getVaultTools, createLocalSkillToolset, replaceActiveNoteTool, REWRITE_ACTIVE_NOTE_PROMPT, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
 import { isVaultReadableFile, isVaultTextFile, namedNotePaths } from "src/core/vaultFileTypes";
 import { EXECUTE_JAVASCRIPT_TOOL } from "src/core/sandboxExecutor";
 import { executeToolCall, type ToolExecutionResult } from "src/core/toolExecutor";
@@ -56,12 +56,11 @@ import {
   RAG_SEARCH_TOOL_NAME,
   trimRagSearchHistory,
 } from "src/core/ragSearchTool";
-import { discoverSkills, loadSkill, buildSkillSystemPrompt, buildChatSystemPromptSuffix, watchSkillFiles, collectSkillWorkflows, type SkillMetadata, type LoadedSkill, type SkillWorkflowRef } from "src/core/skillsLoader";
+import { discoverSkills, loadSkill, buildSkillSystemPrompt, buildChatSystemPromptSuffix, watchSkillFiles, type SkillMetadata, type LoadedSkill } from "src/core/skillsLoader";
 import { resolveAgentPluginMcpServers } from "src/core/agentPlugins";
-import { DEFAULT_BUILTIN_SKILL_IDS, builtinFolderPath, restoredSkillPaths, prunedSkillPaths, getBuiltinSkillMetadata, isBuiltinSkillPath, fileSkillFor, type FileSkill } from "src/core/builtinSkills";
+import { DEFAULT_BUILTIN_SKILL_IDS, builtinFolderPath, restoredSkillPaths, prunedSkillPaths, getBuiltinSkillMetadata, fileSkillFor, type FileSkill } from "src/core/builtinSkills";
 import { buildBuiltinOkfSystemPrompt, buildOkfSystemPrompt, discoverOkfBundles, getBuiltinOkfBundle, isBuiltinOkfBundleId, type OkfBundle } from "src/core/okfLoader";
 import { executeReadOkfDocumentTool, READ_OKF_DOCUMENT_TOOL, READ_OKF_DOCUMENT_TOOL_NAME } from "src/core/okfDocumentTool";
-import { runSkillWorkflow } from "obsidian-llm-hub-common/workflow";
 import type { McpServerInfo } from "src/core/mcpManager";
 import { EditConfirmationModal } from "./workflow/EditConfirmationModal";
 import { promptForValue } from "./workflow/ValuePromptModal";
@@ -859,27 +858,10 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
             systemPrompt += REWRITE_ACTIVE_NOTE_PROMPT;
           }
 
-          // Vault skills are loaded lazily — their SKILL.md (workflow IDs,
-          // inputVariables, full instructions) is only reachable via read_note.
-          // If any such skill is active we must keep read_note available even
-          // when vaultToolMode === "none" would otherwise strip it, or the model
-          // gets neither inline workflow metadata nor the tool to fetch it.
-          const hasActiveVaultSkill = loadedSkillsList.some(s => !isBuiltinSkillPath(s.folderPath));
-          if (
-            hasActiveVaultSkill &&
-            !isAnythingLlm &&
-            !tools.some(t => t.function.name === "read_note")
-          ) {
-            tools.push(readNoteTool);
-          }
-
-          // Add skill workflow tool if any active skill has workflows
-          const skillWorkflowMap: Map<string, { skill: LoadedSkill; workflowRef: SkillWorkflowRef; vaultPath: string }> = loadedSkillsList.length > 0
-            ? collectSkillWorkflows(loadedSkillsList)
-            : new Map<string, { skill: LoadedSkill; workflowRef: SkillWorkflowRef; vaultPath: string }>();
-          if (skillWorkflowMap.size > 0 && !isAnythingLlm) {
-            tools.push(skillWorkflowTool);
-          }
+          // read_skill is limited to active skills, including when Vault tools are off.
+          const skillTools = isAnythingLlm ? undefined
+            : createLocalSkillToolset(plugin.app, loadedSkillsList, plugin.settings.vaultToolAllowedFolders);
+          if (skillTools) tools.push(...skillTools.tools);
 
           // Referenced files are supplied as exact paths for read_note to fetch.
           if (vaultToolMode !== "none" && !isAnythingLlm) {
@@ -1097,10 +1079,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                     }
                     return { accepted: false, cancelled: true };
                   },
-                  onRunSkillWorkflow: skillWorkflowMap.size > 0
-                    ? async (workflowId, variablesJson) => JSON.stringify(await runSkillWorkflow(plugin.app, workflowId, variablesJson, skillWorkflowMap,
-                      { vaultToolAllowedFolders: plugin.settings.vaultToolAllowedFolders }))
-                    : undefined,
+                  skillTools,
                 });
               if (plugin.mcpManager.hasTool(tc.name)) turn.addMcpImages(result.attachments);
               const toolResultMsg: Message = {

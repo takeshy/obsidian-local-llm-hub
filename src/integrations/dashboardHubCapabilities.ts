@@ -1,12 +1,11 @@
-import { buildSkillSystemPrompt, collectSkillWorkflows, type LoadedSkill } from "src/core/skillsLoader";
+import { buildSkillSystemPrompt, type LoadedSkill } from "src/core/skillsLoader";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import { localLlmChatStream } from "src/core/localLlmProvider";
-import { getVaultTools, readNoteTool, skillWorkflowTool } from "src/core/tools";
+import { getVaultTools, createLocalSkillToolset } from "src/core/tools";
 import { executeToolCall } from "src/core/toolExecutor";
 import { loadBuiltinSkill, builtinFolderPath } from "src/core/builtinSkills";
 import { WORKFLOW_SPECIFICATION } from "src/workflow/workflowSpec";
 import { searchLocalRagResults } from "src/core/ragStore";
-import { runSkillWorkflow } from "obsidian-llm-hub-common/workflow";
 import {
   assertTimelineAnswerSupported, dashboardBasePrompt, dashboardRewritePrompt, dashboardWorkflowPrompt,
   listDashboardSkills, loadDashboardSkills, runDashboardWorkflow as runWorkflow, stripYamlFence,
@@ -34,14 +33,8 @@ async function generate(plugin: LocalLlmHubPlugin, modelId: string, prompt: stri
   const config = { ...plugin.settings.llmConfig, model: modelId };
   const vaultTools = vaultRead ? getVaultTools("all").filter((tool) => READ_TOOLS.has(tool.function.name)) : [];
   const mcpTools = mcpServerIds.length > 0 ? plugin.mcpManager.getAllTools(mcpServerIds) : [];
-  // As in Chat: a vault skill's SKILL.md is reached through read_note, and skill
-  // workflows run in the usual execution modal.
-  const workflows = collectSkillWorkflows(skills);
-  const skillTools = [
-    ...(skills.some((skill) => !skill.instructions) && !vaultRead ? [readNoteTool] : []),
-    ...(workflows.size > 0 ? [skillWorkflowTool] : []),
-  ];
-  const all = [...vaultTools, ...mcpTools, ...skillTools];
+  const skillTools = createLocalSkillToolset(plugin.app, skills, plugin.settings.vaultToolAllowedFolders);
+  const all = [...vaultTools, ...mcpTools, ...skillTools.tools];
   const tools: ToolDefinition[] | undefined = all.length > 0 ? all : undefined;
   const conversation: Message[] = typeof prompt === "string" ? [{ role: "user", content: prompt, timestamp: Date.now() }] : [...prompt];
   for (let round = 0; round < 12; round += 1) {
@@ -65,10 +58,7 @@ async function generate(plugin: LocalLlmHubPlugin, modelId: string, prompt: stri
         app: plugin.app,
         vaultToolAllowedFolders: plugin.settings.vaultToolAllowedFolders,
         ...(mcpTools.length > 0 ? { mcpManager: plugin.mcpManager } : {}),
-        ...(workflows.size > 0 ? {
-          onRunSkillWorkflow: async (workflowId: string, variables: string | undefined) => JSON.stringify(await runSkillWorkflow(
-            plugin.app, workflowId, variables, workflows, { vaultToolAllowedFolders: plugin.settings.vaultToolAllowedFolders })),
-        } : {}),
+        skillTools,
       });
       conversation.push({ role: "tool", content: result.result, timestamp: Date.now(), toolCallId: call.id, toolName: call.name });
     }

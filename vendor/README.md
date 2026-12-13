@@ -1,5 +1,7 @@
 # Shared library package
 
+Version 0.2.13 exposes registered skill workflow IDs to tools and text markers and resolves unambiguous short IDs. The archive integrity is `sha512-52BoIWhML+JELNQRnPQJhcZ/Z5ibgAW3GTr0kkoWxlxMH7YGzo4KquWwaamrScjUJ0wOnF7R5zCYHojsXvVcKA==`.
+
 Version 0.2.10 reads PDF sections by bookmark and preserves readable page excerpts from encrypted and linked documents. Archive integrity: `sha512-5OuSTof/qInjd7LwpBryHLtDQxqQ1nPVOeFsG5T9WOOaSaqnlobDhqRTmpgKeHqHF+78BZAuJ9VLcuasWySuEg==`.
 
 Version 0.2.9 preserves structured MCP tool results in chat and workflows, recognizes flat MCP App UI metadata in workflows, and skips empty file-save batches. Archive integrity: `sha512-xvUm6M8KSSaNof7LDT8+IQOD8tI7mc/dOaEote67g0GiWax3AG2yR4i0o0Bc3flBNZl5KT9/2JVzMMcrFIMqYA==`.

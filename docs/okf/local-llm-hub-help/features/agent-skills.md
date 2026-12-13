@@ -31,6 +31,8 @@ Skills are stored under the configured workspace skills folder, commonly `LocalL
 
 Skills can also expose workflows. When a skill workflow is available, the model can call it as a tool during chat. If a skill workflow fails, the UI can open the workflow file and switch to the Workflow / skill tab so the user can inspect execution history and repair the workflow.
 
-Workflow files can be declared in frontmatter or auto-discovered under a `workflows/` folder. When `run_skill_workflow` is called, every workflow variable whose name does not start with `__` is returned to the chat model as tool output.
+Declare workflows in a `skill-capabilities` block in `SKILL.md`. Legacy frontmatter declarations also work. Call `read_skill` with the active skill name to get instructions, references, input variables and the registered `workflowId` for each path. Use that ID exactly. For example, `workflows/translate.md` in the skill `kobun` has the ID `kobun/workflows_translate`.
+
+The skill reader works with Vault tools off and only reads active skills. When `run_skill_workflow` is called, every workflow variable whose name does not start with `__` is returned to the chat model as tool output.
 
 Users can create skills with AI from the Workflow / skill tab. When editing an existing `SKILL.md`, Modify skill with AI updates the instruction body and referenced workflow together while preserving frontmatter.

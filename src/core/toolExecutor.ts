@@ -7,7 +7,7 @@ import { EMPTY_JAVASCRIPT_RESULT, executeSandboxedJS } from "./sandboxExecutor";
 import { ensureMarkdownExtensionIfMissing, getVaultReadableFiles, isVaultReadableFile, isVaultTextFile } from "./vaultFileTypes";
 import { readTimelineEntriesForDay, sanitizeTimelineName } from "./timelineReader";
 import { formatError } from "obsidian-llm-hub-common/core";
-import { workflowHost } from "obsidian-llm-hub-common/workflow";
+import { workflowHost, type SkillToolset } from "obsidian-llm-hub-common/workflow";
 import {
   extractPdfTextWithOffsets,
   formatExtractedPdfText,
@@ -52,9 +52,6 @@ export type ProposeEditCallback = (
   context?: { mode: "create" | "overwrite" | "rename"; targetPath?: string },
 ) => Promise<ProposeEditDecision>;
 
-// Callback for skill workflow execution
-export type SkillWorkflowExecutor = (workflowId: string, variablesJson?: string) => Promise<string>;
-
 export interface ToolExecutorOptions {
   app: App;
   onProposeEdit?: ProposeEditCallback;
@@ -62,7 +59,7 @@ export interface ToolExecutorOptions {
   activeNoteTurn?: { file: TFile; readContent?: string };
   chatWriteApproval?: ChatWriteApproval;
   mcpManager?: McpManager;
-  onRunSkillWorkflow?: SkillWorkflowExecutor;
+  skillTools?: Pick<SkillToolset, "has" | "execute">;
   vaultToolAllowedFolders?: string[];
   pdfInputMode?: PdfInputMode;
   skipMcpApproval?: boolean;
@@ -566,19 +563,13 @@ export async function executeToolCall(
         }
       }
 
+      case "read_skill":
       case "run_skill_workflow": {
-        if (!options.onRunSkillWorkflow) {
-          return { success: false, result: "Skill workflow execution is not available" };
+        if (!options.skillTools?.has(toolCall.name)) {
+          return { success: false, result: `Skill tool is not available: ${toolCall.name}` };
         }
-        try {
-          const result = await options.onRunSkillWorkflow(
-            args.workflowId as string,
-            args.variables as string | undefined,
-          );
-          return { success: true, result };
-        } catch (err) {
-          return { success: false, result: `Workflow error: ${err instanceof Error ? err.message : String(err)}` };
-        }
+        const result = await options.skillTools.execute(toolCall.name, args);
+        return { success: !result.error && result.success !== false, result: JSON.stringify(result) };
       }
 
       default: {

@@ -4,7 +4,7 @@ import type { ToolCall } from "../types";
 import { executeToolCall } from "./toolExecutor";
 import { extractPdfTextWithOffsets, findPdfSection } from "obsidian-llm-hub-common/vault";
 import { namedNotePaths } from "./vaultFileTypes";
-import { readNoteTool } from "./tools";
+import { createLocalSkillToolset, readNoteTool } from "./tools";
 
 vi.mock("obsidian-llm-hub-common/vault", async (importOriginal) => ({
   ...(await importOriginal<typeof import("obsidian-llm-hub-common/vault")>()),
@@ -802,4 +802,26 @@ describe("create_note in a dot-folder", () => {
     const duplicate = await executeToolCall(call("create_note", { path: ".skills/my-profile/SKILL.md", content: "x" }), { app });
     expect(duplicate).toMatchObject({ success: false, result: "File already exists: .skills/my-profile/SKILL.md" });
   });
+});
+
+it("offers scoped skill reads and registered workflow IDs in OpenAI format with Vault tools off", async () => {
+  const vault = new MockVault();
+  const app = createApp(vault);
+  const file = vault.addFile("skills/kobun/SKILL.md", "Translate.");
+  const ref = { path: "workflows/workflow.md", description: "Translate", inputVariables: ["text"] };
+  const skillTools = createLocalSkillToolset(app, [{
+    name: "kobun", description: "", folderPath: "skills/kobun", skillFilePath: file.path,
+    instructions: "", references: [], scripts: [], workflows: [ref],
+  }], ["Allowed"]);
+  const options = { app, skillTools, vaultToolMode: "none" as const };
+  expect(skillTools.tools.map(tool => tool.function.name)).toEqual(["read_skill", "run_skill_workflow"]);
+  const id = "kobun/workflows_workflow";
+  expect(skillTools.tools[1].function.parameters.properties.workflowId.enum).toEqual([id]);
+  const read = await executeToolCall(call("read_skill", { skillName: "kobun" }), options);
+  expect(JSON.parse(read.result)).toMatchObject({ instructions: "Translate.", workflows: [{ ...ref, workflowId: id }] });
+  expect((await executeToolCall(call("read_skill", { skillName: "inactive" }), options)).success).toBe(false);
+  expect((await executeToolCall(call("read_note", { path: file.path }), options)).success).toBe(false);
+  const run = await executeToolCall(call("run_skill_workflow", { workflowId: "kobun/workflow" }), options);
+  expect(JSON.parse(run.result)).toMatchObject({ workflowId: id, workflowPath: "skills/kobun/workflows/workflow.md" });
+  expect((await executeToolCall(call("run_skill_workflow", { workflowId: id }), { app })).success).toBe(false);
 });
