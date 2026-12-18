@@ -5,20 +5,13 @@
  */
 
 import { requestUrl } from "obsidian";
+import { authHeaders, normalizeServerBaseUrl, openaiPathPrefix } from "obsidian-llm-hub-common/core";
 import type { LocalLlmConfig, RagSetting } from "../types";
-import { normalizeServerBaseUrl } from "obsidian-llm-hub-common/core";
+import { resolveEmbeddingConnection } from "./embeddingConnection";
 
 interface EmbeddingResponse {
   data: { embedding: number[]; index: number }[];
   usage?: { prompt_tokens?: number; total_tokens?: number };
-}
-
-/**
- * Get the embedding server base URL.
- * Uses ragSetting.embeddingBaseUrl if set, otherwise falls back to LLM server.
- */
-function getEmbeddingBaseUrl(ragSetting: RagSetting, llmConfig: LocalLlmConfig): string {
-  return ragSetting.embeddingBaseUrl || llmConfig.baseUrl;
 }
 
 /**
@@ -29,17 +22,11 @@ export async function generateEmbeddings(
   ragSetting: RagSetting,
   llmConfig: LocalLlmConfig,
 ): Promise<number[][]> {
-  const baseUrl = normalizeServerBaseUrl(getEmbeddingBaseUrl(ragSetting, llmConfig));
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (llmConfig.apiKey) {
-    headers["Authorization"] = `Bearer ${llmConfig.apiKey}`;
-  }
-
-  const pathPrefix = !ragSetting.embeddingBaseUrl && llmConfig.framework === "anythingllm" ? "/v1/openai" : "/v1";
+  const { baseUrl, apiKey, framework } = resolveEmbeddingConnection(llmConfig, ragSetting.embeddingBaseUrl);
   const response = await requestUrl({
-    url: `${baseUrl}${pathPrefix}/embeddings`,
+    url: `${normalizeServerBaseUrl(baseUrl)}${openaiPathPrefix(framework)}/embeddings`,
     method: "POST",
-    headers,
+    headers: authHeaders(apiKey),
     body: JSON.stringify({
       model: ragSetting.embeddingModel,
       input: texts,

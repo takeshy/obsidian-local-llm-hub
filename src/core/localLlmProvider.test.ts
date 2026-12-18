@@ -55,6 +55,38 @@ describe("fetchEmbeddingModels", () => {
       method: "GET",
     });
   });
+
+  it.each([
+    [undefined, "https://chat.example.test", true],
+    ["https://chat.example.test:443/rag/", "https://chat.example.test:443/rag", true],
+    ["https://chat.example.test/team/v1/v1/", "https://chat.example.test/team/v1", true],
+    ["https://embedding.example.test", "https://embedding.example.test", false],
+    ["https://chat.example.test:8443", "https://chat.example.test:8443", false],
+    ["http://chat.example.test", "http://chat.example.test", false],
+  ])("scopes the chat credential when the embedding URL is %s", async (override, target, hasAuth) => {
+    requestUrl.mockResolvedValue({ json: { data: [{ id: "embedding-model" }] } });
+    await fetchEmbeddingModels({
+      ...config, framework: "lm-studio", baseUrl: "https://chat.example.test", apiKey: "test-chat-key",
+    }, override);
+
+    expect(requestUrl.mock.calls.map(([request]) => [
+      request.url, request.headers?.Authorization,
+    ])).toEqual([
+      [`${target}/api/tags`, undefined],
+      [`${target}/v1/models`, hasAuth ? "Bearer test-chat-key" : undefined],
+    ]);
+  });
+
+  it.each([
+    [undefined, "/v1/openai/models"],
+    [config.baseUrl, "/v1/models"],
+  ])("uses the AnythingLLM model path only without an override (%s)", async (override, path) => {
+    requestUrl.mockResolvedValue({ json: { data: [] } });
+    await fetchEmbeddingModels({ ...config, framework: "anythingllm" }, override);
+    expect(requestUrl).toHaveBeenLastCalledWith(expect.objectContaining({
+      url: config.baseUrl + path,
+    }));
+  });
 });
 
 describe("Ollama continuation diagnostics", () => {

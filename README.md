@@ -282,6 +282,8 @@ The plugin data folder (chat history, RAG indexes, and workflow history) and the
 3. Configure RAG index folders (optional — defaults to entire vault; this does not restrict Vault tools)
 4. Click **Sync** to build the index
 
+The chat API key is reused only when the embedding URL has the same scheme, host, and port as the chat URL. A different origin is contacted without that key for both model discovery and embeddings.
+
 For Ollama, enter the server root URL as `http://localhost:11434`. Do not append `/v1`; the plugin adds the required API paths automatically. A trailing slash is optional.
 
 For large vaults, create multiple RAG settings for separate folders, sync each one, then create another RAG setting and enable **Combine internal RAG settings**. Select the synced source settings to search them together from one chat/search selector. Combined settings use the embedding server and model from the first selected source setting.

@@ -12,6 +12,7 @@
 
 import { requestUrl } from "obsidian";
 import type { Message, StreamChunk, LocalLlmConfig, ToolDefinition } from "../types";
+import { resolveEmbeddingConnection } from "./embeddingConnection";
 import type { OllamaRequestWriter } from "./ollamaRequestCapture";
 import {
   runLocalLlmChat,
@@ -89,11 +90,7 @@ function fetchChatModels(config: LocalLlmConfig): Promise<string[]> {
  */
 export async function fetchEmbeddingModels(config: LocalLlmConfig, embeddingBaseUrl?: string): Promise<string[]> {
   try {
-    return await fetchEmbeddingModelsShared({
-      baseUrl: embeddingBaseUrl || config.baseUrl,
-      apiKey: config.apiKey,
-      framework: embeddingBaseUrl ? undefined : config.framework,
-    }, getModelList);
+    return await fetchEmbeddingModelsShared(resolveEmbeddingConnection(config, embeddingBaseUrl), getModelList);
   } catch {
     return [];
   }
