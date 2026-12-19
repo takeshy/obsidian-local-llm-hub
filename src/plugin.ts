@@ -1,3 +1,4 @@
+import { registerOntologyCommands } from "obsidian-llm-hub-common/modals";
 import { configureMcpClientInfo } from "obsidian-llm-hub-common/mcp";
 import { setMcpApprovalHandler, sameMcpConnection } from "./core/mcpApproval";
 import { McpApprovalModal } from "./ui/components/McpApprovalModal";
@@ -182,6 +183,14 @@ export class LocalLlmHubPlugin extends Plugin {
       VIEW_TYPE_LLM_CHAT,
       (leaf) => new ChatView(leaf, this)
     );
+    registerOntologyCommands(this, async () => {
+      await this.activateChatView();
+      const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_LLM_CHAT)[0];
+      if (leaf) {
+        await this.app.workspace.revealLeaf(leaf);
+        if (leaf.view instanceof ChatView) leaf.view.setActiveTab("chat");
+      }
+    });
 
     // CryptView for encrypted files
     this.registerView(

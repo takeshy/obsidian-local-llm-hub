@@ -23,7 +23,7 @@ import type { SkillMetadata } from "src/core/skillsLoader";
 import type { OkfBundle } from "src/core/okfLoader";
 import { RagSourceModal } from "./RagSourceModal";
 import SkillSelector from "./SkillSelector";
-import OkfSelector from "./OkfSelector";
+import { KnowledgeSelector } from "obsidian-llm-hub-common/modals";
 import ModelSelector from "./ModelSelector";
 import { t } from "src/i18n";
 import { readMacClipboardImage } from "./chat/macClipboardImage";
@@ -741,8 +741,8 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
           app={app}
         />
       )}
-      {okfBundles.length > 0 && onToggleOkfBundle && (
-        <OkfSelector
+      {onToggleOkfBundle && (
+        <KnowledgeSelector classPrefix="llm-hub"
           bundles={okfBundles}
           activeBundleIds={activeOkfBundleIds}
           onToggleBundle={onToggleOkfBundle}

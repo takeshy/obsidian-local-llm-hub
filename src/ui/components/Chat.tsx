@@ -1,3 +1,5 @@
+import { OntologyContext, useOntologyChat } from "obsidian-llm-hub-common/modals";
+import { standaloneOntologyPrompt } from "obsidian-llm-hub-common/skills";
 import { asLocalMcpServer } from "src/types";
 import { ChatHeader } from "obsidian-llm-hub-common";
 import { ChatLayout, HistoryList, HeaderButton, SidebarWidthButton, SaveNoteButton } from "obsidian-llm-hub-common";
@@ -372,6 +374,14 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const handleEnableSkill = useCallback((folderPath: string) => {
     setActiveSkillPaths(prev => prev.includes(folderPath) ? prev : [...prev, folderPath]);
   }, []);
+  const ontology = useOntologyChat(plugin, source => {
+    handleEnableSkill(builtinFolderPath("ontology"));
+    const input = inputAreaRef.current;
+    const text = [input?.getInputValue(), t("ontology.prompt"), source].filter(Boolean).join("\n\n");
+    input?.setInputValue(text);
+    input?.focus();
+  });
+  const { files: ontologyFiles, clear: clearOntologies } = ontology;
 
   const getOkfSource = useCallback((): KnowledgeSource | null => {
     const source = (plugin.settings.knowledgeSources || []).find(s => s.enabled && s.type === "okf" && s.path.trim());
@@ -584,15 +594,17 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const loadChat = useCallback((history: ChatHistory) => {
     userInteractedRef.current = true;
     leaveCurrentChat();
+    clearOntologies();
     setMessages(history.messages);
     setCurrentChatId(history.id);
     setShowHistory(false);
-  }, [leaveCurrentChat, plugin]);
+  }, [leaveCurrentChat, clearOntologies, plugin]);
 
   // New chat
   const newChat = useCallback(() => {
     userInteractedRef.current = true;
     leaveCurrentChat();
+    clearOntologies();
     setMessages([]);
     setCurrentChatId(null);
     setStreamingContent("");
@@ -600,7 +612,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     setShowHistory(false);
     // A new chat keeps the previous chat's skill selection as is.
     setActiveSkillPaths(restoredSkillPaths(plugin.settings.activeSkillPaths, DEFAULT_BUILTIN_SKILL_IDS.map(builtinFolderPath)));
-  }, [leaveCurrentChat]);
+  }, [leaveCurrentChat, clearOntologies]);
 
   // Fork: a new chat with the history before a user message, and that message
   // back in the input to edit and send again. The original chat is untouched.
@@ -610,6 +622,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     if (!fork) return;
     userInteractedRef.current = true;
     leaveCurrentChat();
+    clearOntologies();
     const newChatId = generateChatId();
     setCurrentChatId(newChatId);
     setMessages(fork.history);
@@ -620,7 +633,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     inputAreaRef.current?.setInputValue(fork.draft.text);
     if (fork.draft.attachments.length > 0) inputAreaRef.current?.addAttachments(fork.draft.attachments);
     inputAreaRef.current?.focus();
-  }, [isLoading, messages, leaveCurrentChat, setCurrentChatId, saveCurrentChat]);
+  }, [isLoading, messages, leaveCurrentChat, clearOntologies, setCurrentChatId, saveCurrentChat]);
 
   // Delete a chat
   const deleteChat = useCallback(async (history: ChatHistory) => {
@@ -881,7 +894,11 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
           }
 
           if (activeOkfBundleIds.length > 0 && !isAnythingLlm) {
-            tools.push(READ_OKF_DOCUMENT_TOOL, ...ONTOLOGY_TOOLS);
+            tools.push(READ_OKF_DOCUMENT_TOOL);
+          }
+          if (!isAnythingLlm && (activeOkfBundleIds.length || ontologyFiles.length || effectiveSkillPaths.includes(builtinFolderPath("ontology")))) {
+            tools.push(...ONTOLOGY_TOOLS);
+            systemPrompt += standaloneOntologyPrompt(ontologyFiles);
           }
 
           if (selectedRagSetting && activeRagSetting && !isAnythingLlm) {
@@ -1041,7 +1058,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                 : isOntologyToolName(tc.name)
                   ? {
                     success: true,
-                    result: JSON.stringify(await executeOkfOntologyTool(plugin.app, getOkfRoot(), activeOkfBundleIds, tc.name, tc.args)),
+                    result: JSON.stringify(await executeOkfOntologyTool(plugin.app, getOkfRoot(), activeOkfBundleIds, tc.name, tc.args, ontologyFiles)),
                   }
                 : tc.name === READ_OKF_DOCUMENT_TOOL_NAME
                   ? {
@@ -1162,10 +1179,10 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         for (const id of temporaryAgentPluginServerIds) await plugin.mcpManager.disconnectServer(id);
       },
     });
-  }, [messages, plugin, llmConfig, selectedRagSetting, vaultToolMode, ragAvailable, resolveMessageVariables, saveCurrentChat, getEffectiveSkillPathsForSend, availableSkills, enabledMcpServerIds, getOkfRoot, activeOkfBundleIds]);
+  }, [messages, plugin, llmConfig, selectedRagSetting, vaultToolMode, ragAvailable, resolveMessageVariables, saveCurrentChat, getEffectiveSkillPathsForSend, availableSkills, enabledMcpServerIds, getOkfRoot, activeOkfBundleIds, ontologyFiles]);
 
   return (
-    <ChatLayout classPrefix="llm-hub">
+    <OntologyContext.Provider value={ontology}><ChatLayout classPrefix="llm-hub">
       {/* Header */}
       <ChatHeader classPrefix="llm-hub" >
           <SidebarWidthButton
@@ -1305,7 +1322,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         onAutoReadAloudChange={handleAutoReadAloudChange}
         onReadAloudRateChange={handleReadAloudRateChange}
       />
-    </ChatLayout>
+    </ChatLayout></OntologyContext.Provider>
   );
 });
 
