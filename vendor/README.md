@@ -1,5 +1,7 @@
 # Shared library package
 
+Version 0.3.0 is packed from obsidian-llm-hub-common commit `8a9547e` with `npm pack`. It renders with Preact instead of React, folds in the Gemini Decision 2 and Obsidian style patches that earlier local builds carried, and adds OKF ontology tools. The archive integrity is `sha512-1vlFhYyzs7g4uhG8du5MF8BlS1/ojnVd1bTUPIXlLWbgboDllDhvyhSXIBPumuOLQ9FHreXxsGJOHcejF0EhAg==`.
+
 Version 0.2.13 exposes registered skill workflow IDs to tools and text markers and resolves unambiguous short IDs. The archive integrity is `sha512-52BoIWhML+JELNQRnPQJhcZ/Z5ibgAW3GTr0kkoWxlxMH7YGzo4KquWwaamrScjUJ0wOnF7R5zCYHojsXvVcKA==`.
 
 Version 0.2.10 reads PDF sections by bookmark and preserves readable page excerpts from encrypted and linked documents. Archive integrity: `sha512-5OuSTof/qInjd7LwpBryHLtDQxqQ1nPVOeFsG5T9WOOaSaqnlobDhqRTmpgKeHqHF+78BZAuJ9VLcuasWySuEg==`.
