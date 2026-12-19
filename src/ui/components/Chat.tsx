@@ -61,6 +61,7 @@ import { resolveAgentPluginMcpServers } from "src/core/agentPlugins";
 import { DEFAULT_BUILTIN_SKILL_IDS, builtinFolderPath, restoredSkillPaths, prunedSkillPaths, getBuiltinSkillMetadata, fileSkillFor, type FileSkill } from "src/core/builtinSkills";
 import { buildBuiltinOkfSystemPrompt, buildOkfSystemPrompt, discoverOkfBundles, getBuiltinOkfBundle, isBuiltinOkfBundleId, type OkfBundle } from "src/core/okfLoader";
 import { executeReadOkfDocumentTool, READ_OKF_DOCUMENT_TOOL, READ_OKF_DOCUMENT_TOOL_NAME } from "src/core/okfDocumentTool";
+import { executeOkfOntologyTool, isOntologyToolName, ONTOLOGY_TOOLS } from "src/core/okfOntologyTools";
 import type { McpServerInfo } from "src/core/mcpManager";
 import { EditConfirmationModal } from "./workflow/EditConfirmationModal";
 import { promptForValue } from "./workflow/ValuePromptModal";
@@ -798,7 +799,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
           const okfRoot = getOkfRoot();
           const externalOkfBundleIds = activeOkfBundleIds.filter(id => !isBuiltinOkfBundleId(id));
           if (okfRoot && externalOkfBundleIds.length > 0) {
-            systemPrompt += await buildOkfSystemPrompt(plugin.app, okfRoot, externalOkfBundleIds);
+            systemPrompt += await buildOkfSystemPrompt(plugin.app, okfRoot, externalOkfBundleIds, { ontologyTools: true });
           }
 
           let ragSources: string[] | undefined;
@@ -880,7 +881,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
           }
 
           if (activeOkfBundleIds.length > 0 && !isAnythingLlm) {
-            tools.push(READ_OKF_DOCUMENT_TOOL);
+            tools.push(READ_OKF_DOCUMENT_TOOL, ...ONTOLOGY_TOOLS);
           }
 
           if (selectedRagSetting && activeRagSetting && !isAnythingLlm) {
@@ -1037,6 +1038,11 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
                 })()
                 : tc.name === GET_WORKFLOW_SPEC_TOOL_NAME
                 ? { success: true, result: handleGetWorkflowSpec(tc.args, plugin) }
+                : isOntologyToolName(tc.name)
+                  ? {
+                    success: true,
+                    result: JSON.stringify(await executeOkfOntologyTool(plugin.app, getOkfRoot(), activeOkfBundleIds, tc.name, tc.args)),
+                  }
                 : tc.name === READ_OKF_DOCUMENT_TOOL_NAME
                   ? {
                     success: true,
