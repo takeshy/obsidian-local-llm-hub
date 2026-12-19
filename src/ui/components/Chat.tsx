@@ -9,9 +9,9 @@ import {
   useMemo,
   forwardRef,
   useImperativeHandle,
-} from "react";
+} from "preact/compat";
 import { TFile, Notice } from "obsidian";
-import { Plus, History, Trash2 } from "lucide-react";
+import { Plus, History, Trash2 } from "lucide-preact";
 import { showChatSelectionPreview } from "obsidian-llm-hub-common/chat";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import {

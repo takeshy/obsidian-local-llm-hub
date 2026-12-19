@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from "preact/compat";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import type { Attachment } from "src/types";
 import Chat, { type ChatRef } from "./Chat";

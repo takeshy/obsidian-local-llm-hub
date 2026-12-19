@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "preact/compat";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import { ChatView } from "../../ChatView";
 

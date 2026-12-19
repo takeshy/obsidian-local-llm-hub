@@ -1,4 +1,4 @@
-import { createRoot, Root } from "react-dom/client";
+import { createRoot } from "preact/compat/client";
 import { ItemView, WorkspaceLeaf, IconName } from "obsidian";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import { WorkflowPanel } from "./components/workflow/WorkflowPanel";
@@ -7,7 +7,7 @@ export const VIEW_TYPE_WORKFLOW = "local-llm-workflow-view";
 
 export class WorkflowView extends ItemView {
   plugin: LocalLlmHubPlugin;
-  reactRoot!: Root;
+  reactRoot!: ReturnType<typeof createRoot>;
 
   constructor(leaf: WorkspaceLeaf, plugin: LocalLlmHubPlugin) {
     super(leaf);

@@ -1,4 +1,4 @@
-import { createRoot, Root } from "react-dom/client";
+import { createRoot } from "preact/compat/client";
 import { ItemView, WorkspaceLeaf, IconName } from "obsidian";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import TabContainer, { type TabContainerRef, type TabType } from "./components/TabContainer";
@@ -7,7 +7,7 @@ export const VIEW_TYPE_LLM_CHAT = "local-llm-chat-view";
 
 export class ChatView extends ItemView {
   plugin: LocalLlmHubPlugin;
-  reactRoot!: Root;
+  reactRoot!: ReturnType<typeof createRoot>;
   private tabContainerRef: TabContainerRef | null = null;
   private widenedSidebar: HTMLElement | null = null;
 
@@ -41,7 +41,7 @@ export class ChatView extends ItemView {
     const root = createRoot(container);
     root.render(
       <TabContainer
-        ref={(ref) => {
+        ref={(ref: TabContainerRef | null) => {
           this.tabContainerRef = ref;
         }}
         plugin={this.plugin}

@@ -1,3 +1,4 @@
+import type { TargetedClipboardEvent, TargetedEvent, TargetedKeyboardEvent } from "preact";
 import type { ChatWriteApproval } from "obsidian-llm-hub-common/core";
 import { chooseWriteApprovalTarget } from "obsidian-llm-hub-common/vault";
 import {
@@ -12,7 +13,7 @@ import type { VoiceChatSettings, VoiceConversationSession } from "obsidian-llm-h
 import { clampReadAloudRate, MAX_READ_ALOUD_RATE, MIN_READ_ALOUD_RATE } from "obsidian-llm-hub-common/chat";
 import { InputArea as SharedInputArea } from "obsidian-llm-hub-common";
 import { Composer, Autocomplete, Attachments, VaultToolControl, WriteApprovalChip, ChipRow, ReadAloudChip, VoiceConversationChip, InputButtons, SearchSelector, ModelRow } from "obsidian-llm-hub-common";
-import { useState, useRef, useEffect, type ClipboardEvent, KeyboardEvent, ChangeEvent, forwardRef, useImperativeHandle } from "react";
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "preact/compat";
 import type { LocalLlmHubPlugin } from "src/plugin";
 import { useChatSelection } from "./chat/useChatSelection";
 import { Notice, Platform } from "obsidian";
@@ -296,9 +297,9 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     historyDraftRef.current = "";
   };
 
-  const handleInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
-    const value = e.target.value;
-    const cursorPos = e.target.selectionStart;
+  const handleInputChange = (e: TargetedEvent<HTMLTextAreaElement>) => {
+    const value = (e.target as HTMLInputElement).value;
+    const cursorPos = (e.target as HTMLTextAreaElement).selectionStart;
     setInput(value);
     historyIndexRef.current = null;
 
@@ -391,7 +392,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     }, 0);
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: TargetedKeyboardEvent<HTMLTextAreaElement>) => {
     if (Platform.isMacOS && e.isTrusted && e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey
       && e.key.toLowerCase() === "v" && !isLoading) {
       const image = readMacClipboardImage();
@@ -414,7 +415,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
         setSlashIndex((prev) => Math.max(prev - 1, 0));
         return;
       }
-      if (e.key === "Enter" && !e.nativeEvent.isComposing && filteredSlashCommands.length > 0) {
+      if (e.key === "Enter" && !e.isComposing && filteredSlashCommands.length > 0) {
         e.preventDefault();
         selectSlashCommand(filteredSlashCommands[slashIndex]);
         return;
@@ -439,7 +440,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
         setMentionIndex((prev) => Math.max(prev - 1, 0));
         return;
       }
-      if (e.key === "Enter" && !e.nativeEvent.isComposing && filteredMentions.length > 0) {
+      if (e.key === "Enter" && !e.isComposing && filteredMentions.length > 0) {
         e.preventDefault();
         selectMention(filteredMentions[mentionIndex]);
         return;
@@ -486,7 +487,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
       }
     }
 
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       handleSubmit();
     }
@@ -501,8 +502,9 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     if (attachments.length) setPendingAttachments(prev => [...prev, ...attachments]);
   };
 
-  const handleImagePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+  const handleImagePaste = (event: TargetedClipboardEvent<HTMLTextAreaElement>) => {
     if (isLoading) return;
+    if (!event.clipboardData) return;
     const { files, items } = event.clipboardData;
     const clipboardFiles = files.length ? Array.from(files) : Array.from(items)
       .filter(item => item.kind === "file")
@@ -519,8 +521,8 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     void addFiles(images);
   };
 
-  const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
+  const handleFileSelect = async (e: TargetedEvent<HTMLInputElement>) => {
+    const files = (e.target as HTMLInputElement).files;
     if (!files) return;
     await addFiles(Array.from(files));
 
