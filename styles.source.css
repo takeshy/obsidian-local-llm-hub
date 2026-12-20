@@ -2441,4 +2441,10 @@ body.llm-hub-hide-workspace-folder .nav-folder:has(> .nav-folder-title[data-path
   user-select: text;
 }
 
+/* The shared label contains an SVG and a text node. Keep its Knowledge tooltip. */
+.llm-hub-okf-selector .ontology-label {
+  font-size: 0;
+  gap: 0;
+}
+
 /* @chat-ui-styles */

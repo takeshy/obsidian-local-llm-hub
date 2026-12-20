@@ -2441,6 +2441,12 @@ body.llm-hub-hide-workspace-folder .nav-folder:has(> .nav-folder-title[data-path
   user-select: text;
 }
 
+/* The shared label contains an SVG and a text node. Keep its Knowledge tooltip. */
+.llm-hub-okf-selector .ontology-label {
+  font-size: 0;
+  gap: 0;
+}
+
 /* Shared decision form. Works inside a modal and the ontology editor. */
 .onto-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; overflow-wrap: anywhere; min-width: 0; }
 .onto-form-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
