@@ -16,7 +16,7 @@ Use OKF for curated reference knowledge that should be available in chat without
 
 Typical setup:
 
-1. Put bundles under a vault-relative folder such as `Knowledge` or `.Knowledge`.
+1. Put bundles in the **Knowledge folder** (default `Knowledge`). The chat also finds ontology notes in this folder and its subfolders, even when OKF is off.
 2. Enable OKF in Settings -> Knowledge sources.
 3. Select one or more discovered bundles in the chat input area.
 

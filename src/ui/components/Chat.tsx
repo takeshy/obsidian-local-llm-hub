@@ -1,3 +1,4 @@
+import { getKnowledgeSource } from "../settings/knowledgeSettings";
 import { OntologyContext, useOntologyChat } from "obsidian-llm-hub-common/modals";
 import { standaloneOntologyPrompt } from "obsidian-llm-hub-common/skills";
 import { asLocalMcpServer } from "src/types";
@@ -380,12 +381,12 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     const text = [input?.getInputValue(), t("ontology.prompt"), source].filter(Boolean).join("\n\n");
     input?.setInputValue(text);
     input?.focus();
-  });
+  }, () => getKnowledgeSource(plugin.settings.knowledgeSources).path);
   const { files: ontologyFiles, clear: clearOntologies } = ontology;
 
   const getOkfSource = useCallback((): KnowledgeSource | null => {
-    const source = (plugin.settings.knowledgeSources || []).find(s => s.enabled && s.type === "okf" && s.path.trim());
-    return source ?? null;
+    const source = getKnowledgeSource(plugin.settings.knowledgeSources);
+    return source.enabled ? source : null;
   }, [plugin]);
 
   const getOkfRoot = useCallback((): string | null => {
