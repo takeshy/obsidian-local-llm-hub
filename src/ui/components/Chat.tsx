@@ -44,7 +44,7 @@ import {
   type ChatStorageHost,
   type CommandVariableSources,
 } from "obsidian-llm-hub-common/chat";
-import { getVaultTools, createLocalSkillToolset, replaceActiveNoteTool, REWRITE_ACTIVE_NOTE_PROMPT, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
+import { getChatVaultMode, getVaultTools, createLocalSkillToolset, replaceActiveNoteTool, REWRITE_ACTIVE_NOTE_PROMPT, SKILL_WORKFLOW_TOOL_NAME } from "src/core/tools";
 import { isVaultReadableFile, isVaultTextFile, namedNotePaths } from "src/core/vaultFileTypes";
 import { EXECUTE_JAVASCRIPT_TOOL } from "src/core/sandboxExecutor";
 import { executeToolCall, type ToolExecutionResult } from "src/core/toolExecutor";
@@ -135,7 +135,9 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const [ragSettingNames, setRagSettingNames] = useState<string[]>(plugin.getRagSettingNames());
   const [selectedRagSetting, setSelectedRagSetting] = useState<string | null>(plugin.getSelectedRagSettingName());
   const [chatWriteApproval, setChatWriteApproval] = useState(plugin.settings.chatWriteApproval);
-  const [vaultToolMode, setVaultToolMode] = useState<VaultToolMode>(plugin.settings.vaultToolMode ?? "all");
+  const [preferredVaultMode, setPreferredVaultMode] = useState<VaultToolMode>(plugin.settings.vaultToolMode ?? "all");
+  const [slashVaultMode, setSlashVaultMode] = useState<VaultToolMode | null>(null);
+  const [unsupportedModel, setUnsupportedModel] = useState<string | null>(null);
   const [vaultFiles, setVaultFiles] = useState<string[]>([]);
 
   const [availableSkills, setAvailableSkills] = useState<SkillMetadata[]>(getBuiltinSkillMetadata);
@@ -220,6 +222,9 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
 
   const baseLlmConfig = plugin.settings.llmConfig;
   const llmConfig = { ...baseLlmConfig, model: currentModel || baseLlmConfig.model };
+  const modelKey = JSON.stringify([llmConfig.framework, llmConfig.baseUrl, llmConfig.model]);
+  const vaultToolMode = getChatVaultMode(preferredVaultMode, slashVaultMode,
+    llmConfig.framework === "anythingllm" || unsupportedModel === modelKey);
   const ragAvailable = ragSettingNames.length > 0;
   const availableModels = plugin.settings.availableModels || [];
 
@@ -246,6 +251,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
       setRagSettingNames(plugin.getRagSettingNames());
       setSelectedRagSetting(plugin.getSelectedRagSettingName());
       setChatWriteApproval(plugin.settings.chatWriteApproval);
+      setPreferredVaultMode(plugin.settings.vaultToolMode ?? "all");
       setVoiceChatSettings({ ...plugin.settings.voiceChat });
     };
     const onRagChanged = () => {
@@ -502,9 +508,11 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   }, [plugin]);
 
   const handleVaultToolModeChange = useCallback((mode: VaultToolMode) => {
-    setVaultToolMode(mode);
+    setSlashVaultMode(null);
+    setUnsupportedModel(null);
+    setPreferredVaultMode(mode);
     plugin.settings.vaultToolMode = mode;
-    void plugin.saveSettings();
+    void plugin.saveSettings().catch(error => new Notice(formatError(error)));
   }, [plugin]);
 
   const handleMcpServerToggle = useCallback((serverId: string, enabled: boolean) => {
@@ -595,6 +603,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const loadChat = useCallback((history: ChatHistory) => {
     userInteractedRef.current = true;
     leaveCurrentChat();
+    setSlashVaultMode(null);
     clearOntologies();
     setMessages(history.messages);
     setCurrentChatId(history.id);
@@ -605,6 +614,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   const newChat = useCallback(() => {
     userInteractedRef.current = true;
     leaveCurrentChat();
+    setSlashVaultMode(null);
     clearOntologies();
     setMessages([]);
     setCurrentChatId(null);
@@ -623,6 +633,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
     if (!fork) return;
     userInteractedRef.current = true;
     leaveCurrentChat();
+    setSlashVaultMode(null);
     clearOntologies();
     const newChatId = generateChatId();
     setCurrentChatId(newChatId);
@@ -736,6 +747,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
   // Send message
   const sendMessage = useCallback(async (content: string, attachments?: Attachment[], skillPath?: string) => {
     userInteractedRef.current = true;
+    setSlashVaultMode(null);
     if (!plugin.settings.llmVerified) {
       new Notice(t("chat.llmNotVerified"));
       return;
@@ -986,7 +998,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
             if (tools.length > 0 && firstError instanceof Error && /does not support tools|tools? (?:are |is )?not supported/i.test(firstError.message)) {
               // Tools not supported by this model - set mode to none and show notice
               new Notice(t("chat.toolsNotSupported"));
-              setVaultToolMode("none");
+              setUnsupportedModel(modelKey);
             }
             throw firstError;
           }
@@ -1180,7 +1192,7 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         for (const id of temporaryAgentPluginServerIds) await plugin.mcpManager.disconnectServer(id);
       },
     });
-  }, [messages, plugin, llmConfig, selectedRagSetting, vaultToolMode, ragAvailable, resolveMessageVariables, saveCurrentChat, getEffectiveSkillPathsForSend, availableSkills, enabledMcpServerIds, getOkfRoot, activeOkfBundleIds, ontologyFiles]);
+  }, [messages, plugin, llmConfig, modelKey, selectedRagSetting, vaultToolMode, ragAvailable, resolveMessageVariables, saveCurrentChat, getEffectiveSkillPathsForSend, availableSkills, enabledMcpServerIds, getOkfRoot, activeOkfBundleIds, ontologyFiles]);
 
   return (
     <OntologyContext.Provider value={ontology}><ChatLayout classPrefix="llm-hub">
@@ -1276,6 +1288,8 @@ const Chat = forwardRef<ChatRef, ChatProps>(({ plugin, onToggleSidebarWidth }, r
         }}
         vaultToolMode={vaultToolMode}
         onVaultToolModeChange={handleVaultToolModeChange}
+        onSlashVaultModeChange={setSlashVaultMode}
+        vaultToolsUnavailable={llmConfig.framework === "anythingllm"}
         vaultFiles={vaultFiles}
         plugin={plugin}
         mcpServerInfos={mcpServerInfos}

@@ -292,6 +292,13 @@ const allVaultTools: ToolDefinition[] = [
   bulkProposeEdit, bulkDeleteNotes, bulkRenameNotes,
 ];
 
+/** A model rejecting tools or a one-turn slash command never changes the saved mode. */
+export function getChatVaultMode(preferred: VaultToolMode, override: VaultToolMode | null, unavailable: boolean): VaultToolMode {
+  if (unavailable) return "none";
+  const mode = override ?? preferred;
+  return ["all", "noSearch", "readOnly", "none"].includes(mode) ? mode : "none";
+}
+
 /**
  * Get vault tools based on the current mode.
  * - "all": all tools

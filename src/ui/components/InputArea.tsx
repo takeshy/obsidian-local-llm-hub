@@ -58,6 +58,8 @@ interface InputAreaProps {
   onWriteApprovalChange: (approval: ChatWriteApproval) => void;
   writeTargetFolders?: string[];
   vaultToolMode: VaultToolMode;
+  onSlashVaultModeChange: (mode: VaultToolMode | null) => void;
+  vaultToolsUnavailable: boolean;
   onVaultToolModeChange: (mode: VaultToolMode) => void;
   mcpServerInfos: McpServerInfo[];
   enabledMcpServerIds: Set<string>;
@@ -124,6 +126,8 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
   writeTargetFolders,
   vaultToolMode,
   onVaultToolModeChange,
+  onSlashVaultModeChange,
+  vaultToolsUnavailable,
   mcpServerInfos,
   enabledMcpServerIds,
   onMcpServerToggle,
@@ -303,6 +307,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     const value = (e.target as HTMLInputElement).value;
     const cursorPos = (e.target as HTMLTextAreaElement).selectionStart;
     setInput(value);
+    if (!value.trim()) onSlashVaultModeChange(null);
     historyIndexRef.current = null;
 
     // Check for / slash command trigger (only at start of input)
@@ -385,10 +390,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     setInput(cmd.promptTemplate);
     setPendingSkillPath(cmd.skillPath || undefined);
     setShowSlashAutocomplete(false);
-    // Apply vault tool mode override if set
-    if (cmd.vaultToolMode !== null && cmd.vaultToolMode !== undefined) {
-      onVaultToolModeChange(cmd.vaultToolMode);
-    }
+    onSlashVaultModeChange(cmd.vaultToolMode ?? null);
     window.setTimeout(() => {
       textareaRef.current?.focus();
     }, 0);
@@ -637,6 +639,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
             disabled={isLoading}
             modes={VAULT_TOOL_MODES}
             mode={vaultToolMode}
+            lockedTo={vaultToolsUnavailable ? "none" : undefined}
             onModeChange={onVaultToolModeChange}
             writeApproval={writesAvailable ? {
               ...chatWriteApproval,

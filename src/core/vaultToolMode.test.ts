@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getVaultTools, isVaultToolAllowed } from "./tools";
+import { getChatVaultMode, getVaultTools, isVaultToolAllowed } from "./tools";
 import { executeToolCall } from "./toolExecutor";
 import type { App } from "obsidian";
 
@@ -23,4 +23,10 @@ describe("Vault tool modes", () => {
     expect(result.success).toBe(false);
     expect(result.result).toContain("disabled");
   });
+});
+
+it.each(["readOnly", "none", "noSearch", "all"] as const)("restores %s after temporary command and model restrictions", preferred => {
+  expect(getChatVaultMode(preferred, "all", false)).toBe("all");
+  expect(getChatVaultMode(preferred, "all", true)).toBe("none");
+  expect(getChatVaultMode(preferred, null, false)).toBe(preferred);
 });
