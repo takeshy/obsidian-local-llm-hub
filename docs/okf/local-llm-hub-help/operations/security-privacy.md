@@ -17,7 +17,7 @@ Data owned by integrated plugins such as Dashboard Hub is covered by those plugi
 
 Important caveat: if the user configures a remote OpenAI-compatible endpoint, prompts and selected context are sent to that endpoint. Users should choose local endpoints when policy requires data to stay on the machine.
 
-Encrypted files are hidden from AI chat tools. Workflows can access encrypted files only through password prompts.
+Encrypted files are hidden from AI chat tools. Workflows can access encrypted files only through password prompts. The history of such a run is saved only while **Encrypt workflow execution logs** is on. Otherwise a notice asks you to turn it on.
 
 LLM vault tool access can be limited in Settings -> Workspace -> LLM vault tool folders. Non-empty values restrict chat vault tools, LLM tools used inside workflows, and LLM-triggered skill workflows to the listed vault-relative folders. Empty means whole-vault access.
 
