@@ -60,12 +60,12 @@ Local LLM Hub は、[Gemini Helper](https://github.com/takeshy/obsidian-gemini-h
 
 ### ビジュアルノードエディタ
 
-12 カテゴリ・23 種類のノードタイプ:
+12 カテゴリ・25 種類のノードタイプ:
 
 | カテゴリ | ノード |
 |----------|--------|
 | 変数 | `variable`, `set` |
-| 制御 | `if`, `while` |
+| 制御 | `if`, `ontology`, `while` |
 | LLM | `command` |
 | データ | `http`, `json` |
 | ノート | `note`, `note-read`, `note-search`, `note-list`, `folder-list`, `open` |
@@ -74,8 +74,10 @@ Local LLM Hub は、[Gemini Helper](https://github.com/takeshy/obsidian-gemini-h
 | 合成 | `workflow`（サブワークフロー） |
 | RAG | `rag-sync` |
 | スクリプト | `script`（サンドボックス JavaScript） |
-| 外部連携 | `obsidian-command` |
+| 外部連携 | `mcp`, `obsidian-command` |
 | ユーティリティ | `sleep` |
+
+`ontology`（オントロジー判定）で保管庫のルールをローカル実行できます。成立・反証・不明で分岐したり、複数の候補から一意に成立した行動を選んだりできます。
 
 ![ワークフローパネル](docs/images/workflow.png)
 

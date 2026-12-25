@@ -60,12 +60,12 @@ Load any workflow, click **AI Modify**, describe the change. The same plan → g
 
 ### Visual Node Editor
 
-23 node types across 12 categories:
+25 node types across 12 categories:
 
 | Category | Nodes |
 |----------|-------|
 | Variables | `variable`, `set` |
-| Control | `if`, `while` |
+| Control | `if`, `ontology`, `while` |
 | LLM | `command` |
 | Data | `http`, `json` |
 | Notes | `note`, `note-read`, `note-search`, `note-list`, `folder-list`, `open` |
@@ -74,8 +74,10 @@ Load any workflow, click **AI Modify**, describe the change. The same plan → g
 | Composition | `workflow` (sub-workflows) |
 | RAG | `rag-sync` |
 | Script | `script` (sandboxed JavaScript) |
-| External | `obsidian-command` |
+| External | `mcp`, `obsidian-command` |
 | Utility | `sleep` |
+
+The `ontology` node evaluates a vault ontology locally with onto-ts. It can branch on entailed, refuted or unknown and choose a single matching action from a list.
 
 ![Workflow Panel](docs/images/workflow.png)
 

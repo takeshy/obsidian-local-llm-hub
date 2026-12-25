@@ -36,6 +36,25 @@ The HTTP `mcp` node calls `tool` at `url` with optional JSON `args` and `headers
 - `while`: repeats nodes while a condition remains true. Use explicit counters or limits to avoid accidental infinite loops.
 - `sleep`: pauses execution for a configured duration.
 
+## Ontology rules
+
+Evaluate an ontology in the vault locally with `type: ontology`. It uses onto-ts and works without a model or an active chat ontology. Give the vault-relative `path` to a Markdown ontology, JSON-LD or JSON schema, the subject `individual`, one or more fixed concept IDs in `concepts`, and an onto-ts `facts` object or JSON variable. Only use facts from the current case. Leave unknown values out. Zero and false are known facts.
+
+```yaml
+- id: check
+  type: ontology
+  path: Knowledge/Seats.md
+  individual: event
+  concepts: HasSeats
+  facts: {individuals: {event: {types: [Event], values: {seatsLeft: 2}}}}
+  saveTo: verdict
+  branches: {entailed: available, refuted: full, unknown: ask}
+```
+
+Define each branch target as a node ID or `end`. Omit `branches` to save the result and continue via `next`. Later nodes can read `{{verdict.status}}`, `{{verdict.explanation}}`, `{{verdict.missing}}`, `{{verdict.citations}}` and, when available, `{{verdict.nextQuestion.question}}` or `{{verdict.decision.outcome}}`. Invalid facts, contradictions or errors reading the rules stop the workflow.
+
+For multiple action candidates such as `concepts: [AskPeers, ShowAnswers]`, map each ID and the three routes `unknown`, `refuted` and `ambiguous`. Only one entailed action can select its ID. Several matches take the ambiguous route. With no matches, any unresolved candidate gives unknown and all refuted gives refuted. Use `{{verdict.route}}` to select an action and `{{verdict.concepts[0].status}}` to read an individual result.
+
 ## Vault and note nodes
 
 - `note`: writes `content` to `path`. `mode` can be `overwrite`, `append`, or `create`. `confirm` controls whether the user is asked before writing. `history` controls whether edit history is recorded.
