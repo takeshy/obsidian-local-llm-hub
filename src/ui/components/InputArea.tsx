@@ -3,6 +3,8 @@ import type { ChatWriteApproval } from "obsidian-llm-hub-common/core";
 import { chooseWriteApprovalTarget } from "obsidian-llm-hub-common/vault";
 import {
   acceptedAttachmentTypes,
+  useAttachmentDraft,
+  type ChatFork,
   attachmentKindFor,
   detectComposerTrigger,
   fileToAttachment,
@@ -87,6 +89,7 @@ export interface InputAreaHandle {
   setInputValue: (value: string) => void;
   getInputValue: () => string;
   focus: () => void;
+  restoreDraft: (draft: ChatFork["draft"]) => void;
   addAttachments: (attachments: Attachment[]) => void;
 }
 
@@ -150,8 +153,10 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
   onAutoReadAloudChange,
   onReadAloudRateChange,
 }, ref) {
-  const [input, setInput] = useState("");
-  const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
+  const {
+    input, setInput, textareaRef, pendingAttachments, setPendingAttachments,
+    addFiles, removeAttachment, insertReference, rememberInput, restoreDraft, clearDraft,
+  } = useAttachmentDraft(onInputHistoryAdd);
   const [pendingSkillPath, setPendingSkillPath] = useState<string | undefined>();
   const [showVaultToolMenu, setShowVaultToolMenu] = useState(false);
   // Mention autocomplete state
@@ -163,7 +168,6 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
   const [showSlashAutocomplete, setShowSlashAutocomplete] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [filteredSlashCommands, setFilteredSlashCommands] = useState<SlashCommandItem[]>([]);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { app } = plugin;
   const { hasSelection, prefillSelection } = useChatSelection(plugin, textareaRef, setInput);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -198,6 +202,11 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     setInputValue: (value: string) => setInput(value),
     getInputValue: () => input,
     focus: () => textareaRef.current?.focus(),
+    restoreDraft: (draft: ChatFork["draft"]) => {
+      historyIndexRef.current = null;
+      historyDraftRef.current = "";
+      restoreDraft(draft);
+    },
     addAttachments: (attachments: Attachment[]) => setPendingAttachments(prev => [...prev, ...attachments]),
   }));
 
@@ -255,10 +264,9 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
       );
       if (skillCmd?.skillPath) {
         const message = skillSlashMatch[2]?.trim() || "";
-        if (input.trim()) onInputHistoryAdd(input);
+        rememberInput(input);
         void onSend(message, pendingAttachments.length > 0 ? pendingAttachments : undefined, skillCmd.skillPath);
-        setInput("");
-        setPendingAttachments([]);
+        clearDraft();
         historyIndexRef.current = null;
         historyDraftRef.current = "";
         return;
@@ -266,10 +274,9 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     }
 
     if (input.trim() || pendingAttachments.length > 0) {
-      if (input.trim()) onInputHistoryAdd(input);
+      rememberInput(input);
       void onSend(input, pendingAttachments.length > 0 ? pendingAttachments : undefined, pendingSkillPath);
-      setInput("");
-      setPendingAttachments([]);
+      clearDraft();
       setPendingSkillPath(undefined);
       historyIndexRef.current = null;
       historyDraftRef.current = "";
@@ -295,10 +302,9 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
 
   const handleVoiceSubmit = (content: string) => {
     if (!content.trim() || isLoading) return;
-    onInputHistoryAdd(content);
+    rememberInput(content);
     void onSend(content, pendingAttachments.length > 0 ? pendingAttachments : undefined);
-    setInput("");
-    setPendingAttachments([]);
+    clearDraft();
     historyIndexRef.current = null;
     historyDraftRef.current = "";
   };
@@ -403,7 +409,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
       if (image) {
         e.preventDefault();
         e.stopPropagation();
-        void addFiles([image]);
+        void addFiles([image], processFile);
         return;
       }
     }
@@ -497,15 +503,6 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     }
   };
 
-  const addFiles = async (files: File[]) => {
-    const attachments: Attachment[] = [];
-    for (const file of files) {
-      const attachment = await processFile(file);
-      if (attachment) attachments.push(attachment);
-    }
-    if (attachments.length) setPendingAttachments(prev => [...prev, ...attachments]);
-  };
-
   const handleImagePaste = (event: TargetedClipboardEvent<HTMLTextAreaElement>) => {
     if (isLoading) return;
     if (!event.clipboardData) return;
@@ -522,13 +519,13 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
     if (!images.length) return;
 
     event.preventDefault();
-    void addFiles(images);
+    void addFiles(images, processFile);
   };
 
   const handleFileSelect = async (e: TargetedEvent<HTMLInputElement>) => {
     const files = (e.target as HTMLInputElement).files;
     if (!files) return;
-    await addFiles(Array.from(files));
+    await addFiles(Array.from(files), processFile);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -542,10 +539,6 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
       return null;
     }
     return result;
-  };
-
-  const removeAttachment = (index: number) => {
-    setPendingAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
   const getAllAcceptedTypes = () => {
@@ -583,6 +576,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
         attachments={pendingAttachments.map((attachment, index) => ({
           type: attachment.type,
           name: attachment.name,
+          reference: attachment.reference,
           // RAG sources keep their origin note, so the chip opens it for review.
           open: attachment.sourcePath ? {
             title: t("ragSource.clickToView"),
@@ -597,6 +591,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
             },
           } : undefined,
         }))}
+        onInsertReference={insertReference}
         onRemove={removeAttachment}
         removeLabel={t("input.removeAttachment")}
       />
@@ -670,7 +665,7 @@ const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function InputArea
         </InputButtons>
 
         </>}
-      composer={<Composer classPrefix="llm-hub" textareaRef={textareaRef} onSelectionHover={onSelectionHover}
+      composer={<Composer classPrefix="llm-hub" textareaRef={textareaRef} attachments={pendingAttachments} onSelectionHover={onSelectionHover}
           textarea={{ value: input,
           onFocus: prefillSelection,
           onChange: handleInputChange,

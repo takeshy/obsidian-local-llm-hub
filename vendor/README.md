@@ -1,5 +1,7 @@
 # Shared library package
 
+Version 0.10.3 adds numbered chat attachment references, highlighting and reinsertion. It was packed from obsidian-llm-hub-common a2adbd7. Archive integrity is sha512-mvCOm1Qlom6Jdxrr5VnvhKR7QPNTk+aegpR6MCrYpGv7l06nrrrocBnUtKeTbg0uH2GR6ihCe8MEjStJRWxeBg==.
+
 Version 0.10.0 packages the tested 0.9.2 ontology workflow and encrypted history changes for the minor release. It was packed from obsidian-llm-hub-common c2c30d6. Archive integrity is sha512-oHeOBlhT8tDI1nKv8po1ZL5uPSplEJ8CRjH6TtXZSEO0b3Cgnix8+MVNASLLwnILn5RKEYcyRMRaDQvx7yy5AQ==.
 
 Version 0.9.2 stops ontology nodes on unexpanded variables, accepts facts in JSON code fences and records the judged facts. Runs that decrypt a file are saved only to encrypted history. It was packed from obsidian-llm-hub-common 8968718. Archive integrity is sha512-K7WkgWQEM6yKq3lj1Wju9ajGVyUeUZH3KQVUNQkbPSZjnimcKFRuOoSOtEGLo97xzroQGrpfmaNmGrdRfqUr4Q==.
